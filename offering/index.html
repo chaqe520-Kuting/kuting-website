@@ -264,7 +264,7 @@
   }
   .add-btn:hover{ background:var(--cinnabar-dark); border-color:var(--cinnabar-dark); }
   .add-btn:disabled{ background:var(--paper-sunken); border-color:var(--border); color:var(--ink-soft); cursor:not-allowed; }
-  /* v205 LINE 小幫手好友清單：電腦表格不捲、手機卡片 */
+  /* v205 LINE 小幫手好友清單：電腦表格不捲、手機卡片（v210 傳送紀錄共用） */
   .lf-tools{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0;}
   .lf-tools input[type=search]{flex:1 1 200px; width:auto; min-width:160px; min-height:44px; font-size:16px;}
   .lf-tools select{flex:0 0 auto; width:auto; min-height:44px; font-size:16px;}
@@ -276,6 +276,7 @@
   .lf-st.on{background:var(--success-bg); color:var(--success);}
   .lf-st.off{background:var(--full-bg); color:var(--full-text);}
   .lf-st.unk{background:var(--paper-sunken); color:var(--ink-soft);}
+  .reg-noticed{display:block; margin-top:4px; font-size:.8rem; color:#2e7d32; font-weight:700; white-space:nowrap;}
   @media (max-width:760px){
     .lf-table thead{display:none;}
     .lf-table,.lf-table tbody,.lf-table tr,.lf-table td{display:block; width:auto;}
@@ -1183,6 +1184,17 @@
           <span class="hint">點標題展開／收合。列出加過小幫手好友、或傳過訊息給小幫手的人（只限管理者看）</span>
         </summary>
         <div class="panel" id="lineFriendsBody"><p class="pdesc">展開後讀取…</p></div>
+      </details>
+    </div>
+
+    <!-- v210：小朱 11-30：怎麼知道小幫手有沒有真的傳到 LINE → 每次傳送（成功／失敗、圖片）都記一筆，志工都看得到、預設收合 -->
+    <div class="section" id="lineLogSection" style="display:none;">
+      <details id="lineLogDetails">
+        <summary class="section-head" style="cursor:pointer;list-style:none;">
+          <h2><span class="tag"></span>📨 LINE 傳送紀錄</h2>
+          <span class="hint">點標題展開／收合。小幫手私訊的成功／失敗原因，以及複製／下載圖片自己傳的紀錄</span>
+        </summary>
+        <div class="panel" id="lineLogBody"><p class="pdesc">展開後讀取…</p></div>
       </details>
     </div>
 
@@ -2489,8 +2501,8 @@ window.KutingFinMatch = function(opts){
 
   // Bump these whenever this page is republished with a change, same convention
   // as the 法會報名平台: shows信眾／志工 at a glance whether they're on the latest copy.
-  var APP_VERSION = "v209";
-  var APP_UPDATED = "2026-11-24";
+  var APP_VERSION = "v210";
+  var APP_UPDATED = "2026-11-30";
 
   // 版本紀錄（見頁尾「版本紀錄」按鈕）——仿照財務儀表板的呈現方式，每個版本
   // 列出版本號、日期、改動清單。這份清單是獨立維護的（程式裡原本每個版本修
@@ -2500,6 +2512,11 @@ window.KutingFinMatch = function(opts){
   // 更新。較早期（v68 之前）的版本沒有留下實際發布日期的紀錄，所以那些項目
   // 的日期欄位留空，只呈現版本號與改動內容。
   var CHANGELOG = [
+    { version: "v210", date: "2026-11-30", changes: [
+      "報名成功傳過 LINE 會記下來（小朱 11-30：用小幫手傳或複製圖片自己傳，都看不出傳過沒）：小幫手私訊（單張、合成一張、全部私訊）成功，或按「傳到 LINE／複製圖片／下載圖片」，該筆報名就存「已傳報名＋時間＋方式（小幫手私訊給哪個 LINE／圖片）」，登記清單每筆顯示「✓ 已傳報名」，換電腦也看得到；報名成功圖視窗也會顯示這位上次什麼時候傳過",
+      "後台新增「📨 LINE 傳送紀錄」（預設收合）：每次小幫手私訊不論成功或失敗都記一筆（要小幫手 v1.89），失敗會寫原因（沒加好友／已封鎖、本月則數用完、連不到小幫手）；複製／下載／分享圖片也記一筆。紀錄只增不改。注意：LINE 只告訴我們「已收下」，不會告訴我們對方是否已讀",
+      "規則新增 lineSendLog（志工只能讀、圖片紀錄只能新增，不能改不能刪）；規則還沒發布前，傳送紀錄讀不到，但「✓ 已傳報名」照樣會記"
+    ] },
     { version: "v209", date: "2026-11-25", changes: [
       "「LINE 小幫手好友清單」狀態修正（小朱：古亭院昇龍觀世音菩薩應是沒加好友，不是封鎖）：LINE 分不出「沒加好友」和「封鎖」，改成只有小幫手真的收到封鎖通知的才標「已封鎖」，其他標「未加好友」；篩選多一個「未加好友」"
     ] },
@@ -4304,6 +4321,7 @@ window.KutingFinMatch = function(opts){
     loadCloudBotUrl();
     renderStaffAccounts();
     renderLineFriendsSection();
+    renderLineLogSection();   // v210
     renderSlimSection();   // v206
     try { renderAll(); } catch(e){}
   }
@@ -4624,6 +4642,91 @@ window.KutingFinMatch = function(opts){
   (function(){
     var det = document.getElementById("lineFriendsDetails");
     if(det) det.addEventListener("toggle", function(){ if(det.open && staffIsAdmin()) loadLineFriends(); });
+  })();
+
+  // v210 — LINE 傳送紀錄（小朱 11-30）：小幫手 v1.89 每次私訊（成功或失敗）寫一筆 lineSendLog；複製／下載／分享圖片由網頁寫 how:'img'。
+  // 啟用中的志工都看得到；展開時才讀，讀全部、由新到舊，畫面先列 100 筆（可再多列）。
+  var lineLogRows = null, lineLogLoading = false, lineLogShow = 100;
+  function renderLineLogSection(){
+    var sec = document.getElementById("lineLogSection");
+    if(!sec) return;
+    if(!staffActive() || !fsDb){
+      sec.style.display = "none"; lineLogRows = null;
+      var b0 = document.getElementById("lineLogBody"); if(b0) b0.innerHTML = '<p class="pdesc">展開後讀取…</p>';
+      var d0 = document.getElementById("lineLogDetails"); if(d0) d0.open = false;
+      return;
+    }
+    sec.style.display = "";
+    var det = document.getElementById("lineLogDetails");
+    if(det && det.open) loadLineLog();
+  }
+  function loadLineLog(){
+    var body = document.getElementById("lineLogBody");
+    if(!body || lineLogLoading) return;
+    lineLogLoading = true;
+    var t0 = Date.now();
+    body.innerHTML = '<p class="pdesc" id="llWait">讀取中… 0 秒</p>';
+    var tick = setInterval(function(){ var w = document.getElementById("llWait"); if(w) w.textContent = "讀取中… " + Math.round((Date.now() - t0) / 1000) + " 秒"; }, 1000);
+    fsDb.collection("lineSendLog").get().then(function(snap){
+      var rows = [];
+      snap.forEach(function(d){ var g = d.data() || {}; g.at = lfTime(g.at); rows.push(g); });
+      rows.sort(function(a, b){ return b.at - a.at; });
+      lineLogRows = rows; lineLogShow = 100;
+      body.innerHTML = "";
+      drawLineLog();
+    }).catch(function(e){
+      body.innerHTML = '<p class="pdesc" style="color:#a3271f;">讀不到傳送紀錄：' + escHtml(e && (e.code || e.message) || "") + (e && e.code === "permission-denied" ? "（新規則還沒發布，請稍後再展開一次）" : "（請確認網路，再收合後展開一次）") + '</p>';
+    }).then(function(){ clearInterval(tick); lineLogLoading = false; });
+  }
+  function lineLogKind(k){
+    return k === "paid" ? "收款確認" : k === "reg" ? "報名成功" : /^combo-/.test(k || "") ? "彙整通知" + ({ "combo-reg": "（報名）", "combo-paid": "（收款）", "combo-photo": "（照片）" }[k] || "") : (k || "");
+  }
+  function drawLineLog(){
+    var body = document.getElementById("lineLogBody");
+    var rows = lineLogRows || [];
+    var qEl = document.getElementById("llSearch"), fEl = document.getElementById("llFilter");
+    if(!qEl){
+      body.innerHTML =
+        '<p class="pdesc">「✅ 已傳」＝LINE 已經收下這則訊息，會送到對方手機；LINE 不會告訴我們對方有沒有讀。「❌ 沒傳出去」會寫原因，請改用圖片傳。「🖼️ 圖片」＝志工按了傳到 LINE／複製／下載圖片自己傳（是否真的貼上送出，要看 LINE 聊天視窗）。小幫手私訊的紀錄從小幫手 v1.89 起才有。</p>' +
+        '<div class="lf-tools">' +
+          '<input type="search" id="llSearch" placeholder="找信徒姓名、LINE 名稱或志工">' +
+          '<select id="llFilter"><option value="all">全部</option><option value="ok">✅ 小幫手已傳</option><option value="fail">❌ 沒傳出去</option><option value="img">🖼️ 圖片</option></select>' +
+          '<button type="button" class="ghost-btn" id="llReloadBtn">🔄 重新讀取</button>' +
+        '</div><div id="llList"></div>';
+      document.getElementById("llSearch").addEventListener("input", function(){ lineLogShow = 100; drawLineLog(); });
+      document.getElementById("llFilter").addEventListener("change", function(){ lineLogShow = 100; drawLineLog(); });
+      document.getElementById("llReloadBtn").addEventListener("click", function(){ loadLineLog(); });
+      qEl = document.getElementById("llSearch"); fEl = document.getElementById("llFilter");
+    }
+    var q = qEl.value.trim(), f = fEl.value;
+    var list = rows.filter(function(r){
+      if(f === "img" && r.how !== "img") return false;
+      if(f === "ok" && !(r.how === "line" && r.ok)) return false;
+      if(f === "fail" && !(r.how === "line" && !r.ok)) return false;
+      if(q && [r.names, r.toName, r.by, r.occasion].join(" ").indexOf(q) < 0) return false;
+      return true;
+    });
+    var box = document.getElementById("llList");
+    if(!list.length){ box.innerHTML = '<p class="pdesc">' + (rows.length ? "沒有符合的紀錄。" : "還沒有傳送紀錄。") + '</p>'; return; }
+    var nFail = list.filter(function(r){ return r.how === "line" && !r.ok; }).length;
+    box.innerHTML = '<p class="pdesc" style="margin-bottom:6px;">共 ' + list.length + ' 筆' + (nFail ? '，其中 <b style="color:#a3271f;">' + nFail + ' 筆沒傳出去</b>' : '') + '，由新到舊。</p>' +
+      '<table class="lf-table"><thead><tr><th style="width:15%;">時間</th><th style="width:13%;">結果</th><th style="width:13%;">內容</th><th>信徒姓名</th><th style="width:16%;">收件 LINE</th><th style="width:10%;">志工</th></tr></thead><tbody>' +
+      list.slice(0, lineLogShow).map(function(r){
+        var res = r.how === "img" ? '<span class="lf-st unk">🖼️ 圖片</span>' : (r.ok ? '<span class="lf-st on">✅ 已傳</span>' : '<span class="lf-st off">❌ 沒傳出去</span>');
+        return '<tr><td data-l="時間">' + lfFmt(r.at) + '</td>' +
+          '<td data-l="結果">' + res + (r.how === "line" && !r.ok && r.error ? '<div style="font-size:.82rem; color:#a3271f; margin-top:2px;">' + escHtml(r.error) + '</div>' : '') + '</td>' +
+          '<td data-l="內容">' + escHtml(lineLogKind(r.kind)) + (r.count ? '<div class="pdesc" style="margin:0;">' + r.count + ' 筆' + (r.total ? '・' + escHtml(r.total) : '') + '</div>' : '') + '</td>' +
+          '<td data-l="信徒姓名">' + escHtml(r.names || "") + (r.occasion ? '<div class="pdesc" style="margin:0;">' + escHtml(r.occasion) + '</div>' : '') + '</td>' +
+          '<td data-l="收件 LINE">' + (r.how === "img" ? '<span class="pdesc">（自己貼到 LINE）</span>' : escHtml(r.toName || "—")) + '</td>' +
+          '<td data-l="志工">' + escHtml(r.by || "") + '</td></tr>';
+      }).join("") + '</tbody></table>' +
+      (list.length > lineLogShow ? '<div style="text-align:center; margin-top:8px;"><button type="button" class="ghost-btn" id="llMoreBtn">再列 100 筆（還有 ' + (list.length - lineLogShow) + ' 筆）</button></div>' : '');
+    var more = document.getElementById("llMoreBtn");
+    if(more) more.addEventListener("click", function(){ lineLogShow += 100; drawLineLog(); });
+  }
+  (function(){
+    var det = document.getElementById("lineLogDetails");
+    if(det) det.addEventListener("toggle", function(){ if(det.open && staffActive() && !lineLogRows) loadLineLog(); });
   })();
 
   function renderStaffAccounts(){
@@ -10348,6 +10451,8 @@ window.KutingFinMatch = function(opts){
         '<td class="num rt-amt">' + fmt(reg.amount) + '</td>' +
         '<td class="rt-pay"><button class="paid-pill ' + (reg.paid ? "paid" : "unpaid") + '" data-act="paid" data-id="' + reg.id + '">' + (reg.paid ? "已收款" : "待收款") + '</button>' +
           // v194（小朱 11-13）：比照法會報名，已收款的每筆有「收款通知」鈕，看得出傳過沒
+          // v210（小朱 11-30）：報名成功傳過（小幫手私訊或圖片）顯示「✓ 已傳報名」
+          (reg.noticeAt ? '<span class="reg-noticed" title="' + escAttr("已傳報名成功（" + (reg.noticeHow === "img" ? "圖片" : "小幫手私訊" + (reg.noticeTo ? "給 LINE「" + reg.noticeTo + "」" : "")) + "）" + lfFmt(reg.noticeAt)) + '">✓ 已傳報名</span>' : '') +
           (reg.paid ? '<div style="margin-top:4px;"><button type="button" class="ghost-btn" style="padding:2px 8px; font-size:.82rem; min-height:0;' + (reg.paidNoticeAt ? ' color:#2e7d32; border-color:#2e7d32;' : '') + '" data-act="paidnotice" data-id="' + reg.id + '" title="' + (reg.paidNoticeAt ? escAttr("已傳（" + (reg.paidNoticeHow === "img" ? "圖片" : "LINE 小幫手") + "）" + formatRegTime(new Date(reg.paidNoticeAt).toISOString()) + "，可再傳一次") : "傳收款確認給信徒（LINE 小幫手或圖片）") + '">' + (reg.paidNoticeAt ? "✓ 已傳收款" : "💰 收款通知") + '</button></div>' : '') +
           '</td>' +
         (function(ph){ return '<td class="rt-photo' + (ph.indexOf("data-act") < 0 ? ' rt-empty' : '') + '">' + ph + '</td>'; })(regPhotoCell(reg)) +
@@ -10748,6 +10853,7 @@ window.KutingFinMatch = function(opts){
       return '<div class="merged-preview-card" style="text-align:center;">' +
         '<div class="merged-preview-name">' + escHtml(card.name) +
           ' <span style="display:inline-block; margin-left:6px; padding:3px 12px; border-radius:999px; font-size:1rem; font-weight:900; ' + regNoticePayState(card.group).css + '">' + escHtml(regNoticePayState(card.group).text) + '</span></div>' +
+        (regNoticeLastText(card) ? '<div class="type-tag" style="color:#2e7d32; font-weight:700; margin-bottom:6px;">' + escHtml(regNoticeLastText(card)) + '</div>' : '') +   // v210
         '<img src="' + card.url + '" alt="' + escAttr(card.name) + ' 的報名成功圖" style="width:100%; max-width:360px; border-radius:8px; border:1px solid var(--border);">' +
         '<div style="display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap;">' +
           '<button type="button" class="add-btn" data-act="share" data-i="' + i + '">傳到 LINE</button>' +
@@ -11017,7 +11123,8 @@ window.KutingFinMatch = function(opts){
     if(!card) return;
     var act = btn.getAttribute("data-act");
     // v194：全部已收款的圖（收款確認）傳到 LINE／複製／下載，就記為已傳收款（圖片）
-    if((act === "download" || act === "share" || act === "copy") && regNoticePayState(card.group).paid) markPaidNotice(card.group.regs, "img");
+    // v210：報名成功圖也一樣記「✓ 已傳報名（圖片）」，並寫一筆傳送紀錄
+    if(act === "download" || act === "share" || act === "copy") regNoticeImgSent([card]);
     if(act === "download"){ regNoticeDownload(card, "已下載圖片"); return; }
     if(act === "push"){ regNoticePush(card, btn); return; }
     if(act === "paidpush"){ regNoticePaidPush(card, btn); return; }
@@ -11578,6 +11685,7 @@ window.KutingPeople = function(o){
     linebotSend(card, "", url).then(function(out){
       if(out.ok){
         card.pushed = true;
+        markRegNotice(card.group.regs, "line", out.to || card.lineName);   // v210
         renderRegNotice();
         linebotQuota();
         showToast("已由小幫手私訊給 LINE「" + (card.lineName || "") + "」");
@@ -11589,6 +11697,48 @@ window.KutingPeople = function(o){
       btn.disabled = false; btn.textContent = "📨 再試一次";
       linebotUnreachable(err);
     });
+  }
+
+  // v210（小朱 11-30）：報名成功傳過就存在每筆報名上（noticeAt 時間、noticeHow line／img、noticeTo 收件 LINE 名稱），
+  // 登記清單顯示「✓ 已傳報名」。小幫手私訊的傳送紀錄由小幫手 v1.89 寫；複製／下載／分享圖片由這裡寫一筆 how:'img'。
+  function markRegNotice(regs, how, toName){
+    var occ = current(); if(!occ) return;
+    var at = Date.now(), n = 0, to = String(toName || "").slice(0, 60);
+    (regs || []).forEach(function(r0){
+      var r = occ.registrations.filter(function(x){ return x.id === r0.id; })[0];
+      if(!r) return;
+      r.noticeAt = at; r.noticeHow = how; r.noticeTo = to;
+      if(r0 !== r){ r0.noticeAt = at; r0.noticeHow = how; r0.noticeTo = to; }
+      fsPushRegistration(occ.id, r); n++;
+    });
+    if(n) renderAll();
+  }
+  function logImgNotice(card, kind){
+    if(!(fsDb && staffActive())) return;
+    var regs = (card.group && card.group.regs) || [], occ = current() || {};
+    var total = regs.reduce(function(a, r){ return a + (Number(r.amount) || 0); }, 0);
+    fsDb.collection("lineSendLog").add({
+      at: firebase.firestore.FieldValue.serverTimestamp(), how: "img", src: "offering", kind: kind, ok: true, error: "",
+      by: (staff && staff.name) || "", toName: "", toId: "", names: String(card.name || "").slice(0, 300),
+      occasion: String(occ.label || "").slice(0, 80), total: fmt(total), count: regs.length
+    }).catch(function(e){ console.warn("lineSendLog", e && (e.code || e.message)); });
+  }
+  // 同一個視窗裡同一張圖只記一次（重按複製不重複記）
+  function regNoticeImgSent(cards){
+    (cards || []).forEach(function(card){
+      if(!card || card.imgSent) return;
+      card.imgSent = true;
+      var paid = regNoticePayState(card.group).paid;
+      if(paid) markPaidNotice(card.group.regs, "img");
+      markRegNotice(card.group.regs, "img", "");
+      logImgNotice(card, paid ? "paid" : "reg");
+    });
+  }
+  function regNoticeLastText(card){
+    var last = null;
+    ((card.group && card.group.regs) || []).forEach(function(r){ if(r.noticeAt && (!last || r.noticeAt > last.noticeAt)) last = r; });
+    if(!last) return "";
+    return "✓ 已傳過報名成功：" + lfFmt(last.noticeAt) + "（" + (last.noticeHow === "img" ? "圖片" : "小幫手私訊" + (last.noticeTo ? "給 LINE「" + last.noticeTo + "」" : "")) + "）";
   }
 
   // v194：記下收款通知已傳（how：line 小幫手私訊、img 圖片），登記清單顯示「✓ 已傳收款」
@@ -11655,6 +11805,8 @@ window.KutingPeople = function(o){
       btn.disabled = false; btn.textContent = "📨 傳送";
       if(out.ok){
         document.getElementById("regNoticeMergeRow").style.display = "none";
+        markRegNotice(m.group.regs, "line", out.to || lineName);   // v210
+        renderRegNotice();
         linebotQuota();
         showToast("已合成一張由小幫手私訊給 LINE「" + (out.to || lineName) + "」");
       } else alert(out.error || "傳送失敗");
@@ -11681,7 +11833,7 @@ window.KutingPeople = function(o){
       return p.then(function(){
         btn.textContent = "傳送中… " + (i + 1) + "/" + cards.length;
         return linebotSend(c, "", url).then(function(out){
-          if(out.ok){ c.pushed = true; ok++; } else fail.push(c.name + "：" + (out.error || "傳送失敗"));
+          if(out.ok){ c.pushed = true; ok++; markRegNotice(c.group.regs, "line", out.to || c.lineName); } else fail.push(c.name + "：" + (out.error || "傳送失敗"));
         });
       });
     }, Promise.resolve()).then(function(){
@@ -11760,6 +11912,7 @@ window.KutingPeople = function(o){
   }
   document.getElementById("regNoticeShareAllBtn").addEventListener("click", function(){
     var cards = regNoticeCards.slice();
+    regNoticeImgSent(cards);   // v210
     if(regNoticeIsMobile && navigator.canShare){
       var files = cards.map(function(c){ return c.file; });
       if(files.some(function(f){ return !f; })){ showToast("圖片準備中，請再按一次"); return; }
@@ -11772,7 +11925,7 @@ window.KutingPeople = function(o){
     // 電腦的剪貼簿一次只能放一張圖：v109 改成合併成一張再複製
     regNoticeCopyAll();
   });
-  document.getElementById("regNoticeCopyAllBtn").addEventListener("click", function(){ regNoticeCopyAll(); });
+  document.getElementById("regNoticeCopyAllBtn").addEventListener("click", function(){ regNoticeImgSent(regNoticeCards); regNoticeCopyAll(); });
 
   // v109 — 把所有報名成功圖排成格子合併成一張（2 張並排、3～4 張 2 欄、更多 3 欄）
   function regNoticeCombined(){
@@ -11810,7 +11963,7 @@ window.KutingPeople = function(o){
       regNoticeDownload(combo, "這個瀏覽器不能複製圖片，已改下載合併後的圖片，請到 LINE 選圖片傳送");
     });
   }
-  document.getElementById("regNoticeDownloadAllBtn").addEventListener("click", function(){ regNoticeDownloadAll(); });
+  document.getElementById("regNoticeDownloadAllBtn").addEventListener("click", function(){ regNoticeImgSent(regNoticeCards); regNoticeDownloadAll(); });
 
   document.getElementById("regPaidMergeBtn").addEventListener("click", function(){
     var regs = current().registrations.filter(function(r){ return selectedRegIds[r.id] && !r.deleted; });
