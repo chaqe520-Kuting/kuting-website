@@ -565,6 +565,47 @@ window.KutingFinMatch = function(opts){
     var esum = function(l){ return l.reduce(function(s, e){ return s + e.amount; }, 0); };
     return { regs: regs, paidLinked: paidLinked, paidNoLink: paidNoLink, unpaid: unpaid, view: view, entLinked: entLinked, entFree: entFree, esum: esum };
   }
+  // 補上財務對應（小朱 12-06）：之前在報名管理直接標「已收款」的報名沒有記到哪一筆財務收入，
+  // 「對照收入」只列未收款所以對不上 → 在對帳總表依姓名分組，選一筆還沒對應的收入補上（收款狀態不變）
+  var relinkGroups = [];
+  function relinkHtml(d){
+    relinkGroups = [];
+    if(!d.paidNoLink.length || !d.entFree.length) return "";
+    var by = {};
+    d.paidNoLink.forEach(function(r){
+      var k = String(opts.name(r) || "").trim() || "（沒寫姓名）";
+      if(!by[k]){ by[k] = { name: k, regs: [] }; relinkGroups.push(by[k]); }
+      by[k].regs.push(r);
+    });
+    var html = '<div class="kfm-h4">🔗 補上財務對應</div><p class="kfm-muted" style="margin:0 0 6px;">這些報名已經標已收款，但沒有記到是哪一筆財務收入。選一筆「還沒對應」的收入按「對應」，收款狀態不變，只補上對應（會記在對照紀錄）。</p>';
+    html += '<table class="kfm-table kfm-log"><thead><tr><th>姓名</th><th style="text-align:right">已收款合計</th><th>對應哪一筆財務收入</th><th></th></tr></thead><tbody>';
+    relinkGroups.forEach(function(g, gi){
+      var total = Math.round(sumOf(g.regs)), nk = normName(g.name);
+      var score = function(e){ var same = Math.round(e.amount) === total, nm = !!nk && normName(e.name).indexOf(nk) >= 0; return (same ? 2 : 0) + (nm ? 1 : 0); };
+      var es = d.entFree.slice().sort(function(a, b){ return score(b) - score(a); });
+      var best = es[0] && score(es[0]) >= 2 ? es[0].id : "";
+      g.entries = es;
+      html += '<tr><td data-l="姓名"><b>' + esc(g.name) + '</b> <span class="kfm-sub">' + g.regs.length + ' 筆</span></td><td class="kfm-num" data-l="合計">' + fmt(total) + '</td>' +
+        '<td data-l="收入"><select data-kfm-relink-sel="' + gi + '"><option value="">— 選一筆收入 —</option>' + es.map(function(e){
+          return '<option value="' + esc(e.id) + '"' + (e.id === best ? " selected" : "") + '>' + esc(finBrief(e)) + (Math.round(e.amount) === total ? "（金額相同）" : "") + '</option>'; }).join("") + '</select></td>' +
+        '<td><button type="button" class="kfm-btn main" data-kfm-relink="' + gi + '">🔗 對應</button></td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+  function relink(gi){
+    if(opts.canEdit && !opts.canEdit()){ toast("需要用啟用中的志工帳號登入，才能補上對應"); return; }
+    var g = relinkGroups[gi]; if(!g) return;
+    var sel = document.querySelector('[data-kfm-relink-sel="' + gi + '"]');
+    var id = sel && sel.value, e = id && g.entries.filter(function(x){ return x.id === id; })[0];
+    if(!e){ toast("請先選一筆財務收入"); return; }
+    var total = Math.round(sumOf(g.regs));
+    if(!confirm("把「" + g.name + "」這 " + g.regs.length + " 筆已收款報名（" + fmt(total) + "）對應到財務收入：\n" + finBrief(e) +
+      (Math.round(e.amount) !== total ? "\n\n⚠ 金額不一樣，請再確認一次" : "") + "\n\n收款狀態不變，只補上對應。")) return;
+    var now = new Date().toISOString();
+    var ms = [{ id: e.id, acct: e.acct, date: e.date, name: e.name, amount: e.amount, env: e.env, acct5: e.acct5, by: staffName(), finUser: finUser(), at: now }];
+    var list = g.regs.map(function(reg){ return { reg: reg, matches: ms, match: ms[0] }; });
+    Promise.resolve(opts.apply(list, { relink: true })).then(function(){ render(); }, function(){ render(); });
+  }
   function renderSummary(){
     var body = $("SumBody");
     if(loading){ body.innerHTML = '<p class="kfm-muted">讀取財務收入中…</p>'; return; }
@@ -587,6 +628,7 @@ window.KutingFinMatch = function(opts){
     var tbl = function(title, headers, rowsHtml){ return '<div class="kfm-h4">' + title + '</div>' + (rowsHtml.length ? '<table class="kfm-table kfm-log"><thead><tr>' + headers.map(function(h){ return '<th>' + h + '</th>'; }).join("") + '</tr></thead><tbody>' + rowsHtml.join("") + '</tbody></table>' : '<p class="kfm-muted">（沒有）</p>'); };
     html += tbl("已收款但沒有財務對應（" + d.paidNoLink.length + " 筆）", ["姓名", "報名內容", "金額"], d.paidNoLink.map(function(r){
       return '<tr><td><b>' + esc(opts.name(r)) + '</b></td><td class="kfm-sub">' + esc(opts.label(r)) + '</td><td class="kfm-num">' + fmt(amt(r)) + '</td></tr>'; }));
+    html += relinkHtml(d);
     html += tbl("未收款（" + d.unpaid.length + " 筆）", ["姓名", "報名內容", "金額"], d.unpaid.map(function(r){
       return '<tr><td><b>' + esc(opts.name(r)) + '</b></td><td class="kfm-sub">' + esc(opts.label(r)) + '</td><td class="kfm-num">' + fmt(amt(r)) + '</td></tr>'; }));
     body.innerHTML = html;
@@ -753,6 +795,7 @@ window.KutingFinMatch = function(opts){
     $("EvOnly").addEventListener("change", function(){ try { localStorage.setItem(evKey, $("EvOnly").checked ? "1" : "0"); } catch(e){} rows = []; render(); });
     $("LogCopy").addEventListener("click", copyLog);
     $("Xlsx").addEventListener("click", exportXlsx);
+    $("SumBody").addEventListener("click", function(e){ var b = e.target.closest("[data-kfm-relink]"); if(b) relink(+b.getAttribute("data-kfm-relink")); });
     $("Reload").addEventListener("click", function(){ rows = []; load(); });
     $("Apply").addEventListener("click", apply);
     var kwKey = "kuting_finmatch_kw_" + (opts.id || "x");
@@ -1198,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期 -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.47 ・ 2026-11-30（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.48 ・ 2026-12-06（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.48（2026-12-06）</b>：已收款但沒有財務對應的報名（例：先在報名管理直接標已收款，或一次付好幾筆），可以在「📊 對帳總表」最下面「🔗 補上財務對應」依姓名選一筆還沒對應的財務收入補上，金額相同的會自動先選好；收款狀態不變，會記在對照紀錄（小朱）。<br>
       <b>v5.47（2026-11-30）</b>：怎麼知道 LINE 有沒有傳到（小朱）：用「💾 存成圖片檔／📋 複製圖片／分享到 LINE」自己傳的，那筆也會顯示「✓ 已傳報名」或「✓ 已傳收款」（滑過按鈕看時間與方式：小幫手私訊給哪個 LINE／圖片）；後台新增「📨 LINE 傳送紀錄」（預設收合），每次小幫手私訊不論成功或失敗都記一筆並寫失敗原因（要小幫手 v1.89），圖片自己傳的也記一筆，紀錄只增不改。LINE 只告訴我們「已收下」，不會告訴我們對方是否已讀。<br>
       <b>v5.46（2026-11-24）</b>：防止網站再變慢（小朱：之前就發生過）：之後任何一次儲存場次清單，都會自動把夾在清單裡的海報圖片搬成獨立一份；儲存標頭時大圖示自動縮小。「🚀 整理圖片」的備份改存雲端，iPhone／LINE 裡按也不會被下載畫面打斷。<br>
       <b>v5.45（2026-11-24）</b>：加快報名網站開啟速度（小朱）：Excel 工具改成要匯出／匯入時才載入（原本一開頁就下載約 900KB）；海報圖片同時讀取；後台「平台設定」管理者多一個「🚀 整理圖片，加快開啟」，把舊場次還夾在場次清單裡的海報原圖搬出去、標頭小圖示縮小（先自動下載備份，開網頁本身只讀不寫）；之後上傳的標頭圖示自動縮成小圖。<br>
@@ -1838,7 +1882,7 @@ const fahuiFinMatcher = window.KutingFinMatch({
   canEdit: ()=>staffActive(),
   staffName: ()=>(staff && staff.name) || '',
   toast: m=>showToast(m, 4000),
-  apply: async list=>{
+  apply: async (list, o)=>{
     const eid = adminSelectedEvent;
     let ok = 0, fail = 0;
     for(const x of list){
@@ -1848,7 +1892,8 @@ const fahuiFinMatcher = window.KutingFinMatch({
       else fail++;
     }
     render();
-    showToast(fail ? `已標已收款 ${ok} 筆，${fail} 筆失敗，請檢查網路後再試一次` : `已標為已收款 ${ok} 筆`, 4000);
+    const what = o && o.relink ? '已補上財務對應' : '已標為已收款';   // v5.48
+    showToast(fail ? `${what} ${ok} 筆，${fail} 筆失敗，請檢查網路後再試一次` : `${what} ${ok} 筆`, 4000);
   }
 });
 function staffIsAdmin(){ return !!(staff && staff.active && staff.admin); }
