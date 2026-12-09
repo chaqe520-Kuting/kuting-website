@@ -672,8 +672,12 @@
             <label>分類（現金支出）</label>
             <select id="entryCategory"></select>
           </div>
-          <div style="grid-column:span 3;align-self:end;">
-            <span class="muted">現金支出請選分類，才會統計到支出分類圓餅圖。</span>
+          <div id="entryCategoryCustomWrap" style="display:none;">
+            <label>自己填寫分類</label>
+            <input type="text" id="entryCategoryCustom" maxlength="20" placeholder="例如：印刷文宣">
+          </div>
+          <div style="grid-column:span 2;align-self:end;">
+            <span class="muted">現金支出請選分類，才會統計到支出分類圓餅圖。選單沒有的，選「✏️ 自己填寫…」輸入新分類，下次就會出現在選單。</span>
           </div>
         </div>
 
@@ -1034,9 +1038,13 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.10';
-const APP_DATE = '2026-11-24';
+const APP_VERSION = 'v1.20.11';
+const APP_DATE = '2026-12-09';
 const CHANGELOG = [
+  { version:'v1.20.11', date:'2026-12-09', items:[
+    '登記現金支出的「分類」除了原本選項，也可選「✏️ 自己填寫…」輸入新分類（例如印刷文宣）；存檔後下次就會出現在選單，語音記帳也能選',
+    '自填分類會照樣列在最近登記、支出分類明細、支出分類圓餅圖與匯出 Excel；編輯舊登記時會正確帶回原本的分類'
+  ]},
   { version:'v1.20.10', date:'2026-11-24', items:[
     '「📥 LINE 轉來的銀行截圖」：會計群組貼的截圖，小幫手收到就先列出「⏳ 小幫手 AI 讀取中」，讀完自動變成可「帶入」（需小幫手 v1.86）',
     '小幫手讀取卡住被中斷（例如 11/24 10:41 那張存入 2,000 的截圖，Apps Script 逾時）時，過 7 分鐘會改顯示「⚠ 小幫手 AI 讀取失敗」，可按「重新讀取」用網頁再讀一次或「略過」，不會再整張消失'
@@ -1710,7 +1718,7 @@ function renderExpensePane(yearRows){
 
   document.getElementById('categoryPills').innerHTML = visibleKeys.map(k=>{
     const cls = k === activeCategory ? 'pill active' : 'pill';
-    return `<button class="${cls}" data-cat="${k}">${CAT_LABELS[k]}</button>`;
+    return `<button class="${cls}" data-cat="${escapeHtmlText(k)}">${escapeHtmlText(CAT_LABELS[k])}</button>`;
   }).join('') || `<span class="muted">找不到符合的分類</span>`;
   document.querySelectorAll('#categoryPills .pill').forEach(btn=>{
     btn.addEventListener('click', ()=>{
@@ -1930,6 +1938,7 @@ function matchKeyword(keyword, text, amount){
 }
 
 function rebuildLiveDerived(){
+  registerCustomCats(liveEntries);
   LIVE_INCOME = [];
   LIVE_BANK = [];
   LIVE_CASH_EXPENSE = [];
@@ -2241,9 +2250,53 @@ async function handleImportSeed(){
   }
 }
 
+// v1.20.11 分類可自己填寫：內建分類存代碼（worship…），自填分類直接存文字；
+// 載入登記時把用過的自填分類加進 CAT_LABELS，選單、圓餅圖、分類明細、Excel 都會出現。
+const CAT_CUSTOM_OPT = '__custom__';
+function catLabelOf(k){ return CAT_LABELS[k] || k || ''; }
+function registerCustomCats(entries){
+  let added = false;
+  (entries||[]).forEach(e=>{
+    const c = (e.direction==='out' && e.account==='cash') ? String(e.category||'').trim() : '';
+    if(c && c !== CAT_CUSTOM_OPT && !CAT_LABELS[c]){ CAT_LABELS[c] = c; added = true; }
+  });
+  if(added) populateEntryCategorySelect();
+}
 function populateEntryCategorySelect(){
   const sel = document.getElementById('entryCategory');
-  sel.innerHTML = Object.keys(CAT_LABELS).map(k=>`<option value="${k}">${CAT_LABELS[k]}</option>`).join('');
+  const cur = sel.value;
+  sel.innerHTML = Object.keys(CAT_LABELS).map(k=>`<option value="${escapeHtmlText(k)}">${escapeHtmlText(CAT_LABELS[k])}</option>`).join('')
+    + `<option value="${CAT_CUSTOM_OPT}">✏️ 自己填寫…</option>`;
+  if(cur) setEntryCategoryValue(cur === CAT_CUSTOM_OPT ? CAT_CUSTOM_OPT : cur);
+  // 語音記帳的分類選單也同步（不含「自己填寫」）
+  const vc = document.getElementById('voiceCategory');
+  if(vc && vc.options.length){
+    const vcur = vc.value;
+    vc.innerHTML = Object.keys(CAT_LABELS).map(k=>`<option value="${escapeHtmlText(k)}">${escapeHtmlText(CAT_LABELS[k])}</option>`).join('');
+    if(vcur && CAT_LABELS[vcur]) vc.value = vcur;
+  }
+}
+function toggleEntryCategoryCustom(){
+  const custom = document.getElementById('entryCategory').value === CAT_CUSTOM_OPT;
+  document.getElementById('entryCategoryCustomWrap').style.display = custom ? '' : 'none';
+  if(custom) setTimeout(()=>document.getElementById('entryCategoryCustom').focus(), 0);
+}
+function setEntryCategoryValue(v){
+  const sel = document.getElementById('entryCategory');
+  v = String(v||'').trim();
+  if(v && v !== CAT_CUSTOM_OPT && !CAT_LABELS[v]){ CAT_LABELS[v] = v; populateEntryCategorySelect(); }
+  sel.value = v || 'misc';
+  if(v === CAT_CUSTOM_OPT) sel.value = CAT_CUSTOM_OPT;
+  toggleEntryCategoryCustom();
+}
+// 送出用：自己填寫的文字若和現有分類名稱相同，就用那個分類
+function readEntryCategory(){
+  const v = document.getElementById('entryCategory').value;
+  if(v !== CAT_CUSTOM_OPT) return v;
+  const t = document.getElementById('entryCategoryCustom').value.trim().replace(/\s+/g,' ').slice(0,20);
+  if(!t) return '';
+  const hit = Object.keys(CAT_LABELS).find(k=>CAT_LABELS[k]===t || k===t);
+  return hit || t;
 }
 
 function rankedUnique(values, max){
@@ -2403,6 +2456,8 @@ function clearEntryForm(){
   document.getElementById('entryActivity').value = '';
   document.getElementById('entryItemIn').value = '';
   document.getElementById('entryItemOut').value = '';
+  document.getElementById('entryCategoryCustom').value = '';
+  setEntryCategoryValue('misc');
   document.getElementById('entryNote').value = '';
   document.getElementById('entryEnvelope').value = '';
   document.getElementById('entryCounterAcct').value = '';
@@ -2466,7 +2521,12 @@ async function handleSubmitEntry(){
     ? document.getElementById('entryItemIn').value
     : document.getElementById('entryItemOut').value).trim();
   entry.category = (direction === 'out' && account === 'cash')
-    ? document.getElementById('entryCategory').value : '';
+    ? readEntryCategory() : '';
+  if(direction === 'out' && account === 'cash' && !entry.category){
+    msg.textContent = '請輸入自己填寫的分類名稱。';
+    document.getElementById('entryCategoryCustom').focus({preventScroll:true});
+    return;
+  }
 
   msg.textContent = editingEntryId ? '更新中...' : '新增中...';
   try{
@@ -2507,7 +2567,7 @@ function startEditEntry(id){
     document.getElementById('entryItemIn').value = e.item||'';
   } else {
     document.getElementById('entryItemOut').value = e.item||'';
-    if(e.account==='cash') document.getElementById('entryCategory').value = e.category||'misc';
+    if(e.account==='cash') setEntryCategoryValue(e.category||'misc');
   }
   document.getElementById('submitEntryBtn').textContent = '更新這筆登記';
   document.getElementById('cancelEditBtn').style.display = '';
@@ -2581,10 +2641,10 @@ function renderLiveEntryTable(){
   document.getElementById('liveEntryMoreBtn').style.display = more ? '' : 'none';
   document.getElementById('liveEntryAllBtn').style.display = more ? '' : 'none';
   body.innerHTML = rows.map(e=>{
-    const catLabel = (e.direction==='out' && e.account==='cash') ? (CAT_LABELS[e.category]||'未分類') : '';
-    const nameOrCat = e.name
+    const catLabel = (e.direction==='out' && e.account==='cash') ? (catLabelOf(e.category)||'未分類') : '';
+    const nameOrCat = escapeHtmlText(e.name
       ? (catLabel ? `${e.name}（${catLabel}）` : e.name)
-      : (catLabel || (e.direction==='in' ? '（未填）' : ''));
+      : (catLabel || (e.direction==='in' ? '（未填）' : '')));
     return `
     <tr>
       <td>${e.date}</td>
@@ -2774,7 +2834,7 @@ function renderRecon(){
     + (bads ? `　<span class="recon-flag bal">截圖餘額不符 ${bads} 筆</span>` : '');
   document.getElementById('reconBody').innerHTML = shown.map(c=>{
     const e = c.e;
-    const catLabel = (e.direction==='out' && e.account==='cash') ? (CAT_LABELS[e.category]||'') : '';
+    const catLabel = (e.direction==='out' && e.account==='cash') ? catLabelOf(e.category) : '';
     const sub = [joinLabel(e.activity, e.item), catLabel && `（${catLabel}）`, e.envelopeNo && `紅包袋 ${e.envelopeNo}`, e.counterAcct && `帳號後5碼 ${e.counterAcct}`, e.note].filter(Boolean).map(escapeHtmlText).join('　');
     const dupWith = c.dup ? c.others.map(o=>{
       const bits = [String(o.date||'').slice(5), o.envelopeNo && `紅包袋 ${o.envelopeNo}`, joinLabel(o.activity, o.item), o.note, o.enteredBy && `${o.enteredBy}登記`].filter(Boolean).join('　');
@@ -4062,7 +4122,7 @@ function bindVoiceUi(){
     document.getElementById('voiceItem').setAttribute('list', out ? 'itemOutList' : 'itemInList');
     document.getElementById('voiceCategoryWrap').style.display = (out && cash) ? '' : 'none';
     const cat = document.getElementById('voiceCategory');
-    if(!cat.options.length) cat.innerHTML = document.getElementById('entryCategory').innerHTML;
+    if(!cat.options.length){ cat.innerHTML = document.getElementById('entryCategory').innerHTML; const co = cat.querySelector(`option[value="${CAT_CUSTOM_OPT}"]`); if(co) co.remove(); }
   };
   document.getElementById('voiceDirection').addEventListener('change', syncCommon);
   document.getElementById('voiceAccount').addEventListener('change', syncCommon);
@@ -5098,6 +5158,7 @@ function init(){
   document.getElementById('importSeedBtn').addEventListener('click', handleImportSeed);
   document.getElementById('entryDirection').addEventListener('change', ()=>{ toggleEntryDirectionFields(); renderBalancePreview(); });
   document.getElementById('entryAccount').addEventListener('change', ()=>{ toggleEntryDirectionFields(); renderBalancePreview(); });
+  document.getElementById('entryCategory').addEventListener('change', toggleEntryCategoryCustom);
   document.getElementById('entryAmount').addEventListener('input', ev=>{ formatAmountInput(ev.target); renderBalancePreview(); });
   document.getElementById('submitEntryBtn').addEventListener('click', handleSubmitEntry);
   document.getElementById('cancelEditBtn').addEventListener('click', clearEntryForm);
