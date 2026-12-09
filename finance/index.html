@@ -741,7 +741,7 @@
         </div>
 
         <h3 style="font-family:'Noto Serif TC',serif;color:var(--temple-red-deep);font-size:15px;margin:22px 0 10px;">最近登記（線上即時）</h3>
-        <input type="text" id="liveEntrySearch" class="search-box" autocomplete="off" placeholder="找登記：輸入紅包袋編號（例 5，或範圍 1-61）、姓名、項目或金額">
+        <input type="text" id="liveEntrySearch" class="search-box" autocomplete="off" placeholder="找登記：紅包袋編號（例 5、1-61）、姓名、項目、金額、分類、登記人；空格可同時找，例：祭祀 葉懿青">
         <div id="liveEntryInfo" class="muted" style="margin:6px 0 8px;font-size:14px;"></div>
         <div class="detail-table-wrap">
           <table id="liveEntryTable">
@@ -1038,9 +1038,13 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.11';
+const APP_VERSION = 'v1.20.12';
 const APP_DATE = '2026-12-09';
 const CHANGELOG = [
+  { version:'v1.20.12', date:'2026-12-09', items:[
+    '「最近登記」搜尋框也可以找分類（例：祭祀、雜支，含自己填寫的分類）和登記人（例：葉懿青），也可打現金／銀行、收入／支出',
+    '空格分開可以同時找，例如「祭祀 葉懿青」只列葉懿青登記的祭祀支出；找到後分開顯示收入、支出各幾筆、合計多少'
+  ]},
   { version:'v1.20.11', date:'2026-12-09', items:[
     '登記現金支出的「分類」除了原本選項，也可選「✏️ 自己填寫…」輸入新分類（例如印刷文宣）；存檔後下次就會出現在選單，語音記帳也能選',
     '自填分類會照樣列在最近登記、支出分類明細、支出分類圓餅圖與匯出 Excel；編輯舊登記時會正確帶回原本的分類'
@@ -2614,8 +2618,13 @@ function filterLiveEntries(q){
     return liveEntries.filter(e=> envNum(e)===n || Math.round(e.amount)===n
       || String(e.envelopeNo||'').trim()===q || (q.length===5 && acctOf(e)===q));
   }
-  const k = q.toLowerCase();
-  return liveEntries.filter(e=>`${e.name||''} ${e.activity||''} ${e.item||''} ${e.note||''} ${e.envelopeNo||''} ${e.counterAcct||''} ${e.date||''}`.toLowerCase().includes(k));
+  // v1.20.12 也可找分類（例：祭祀）、登記人（例：葉懿青）、現金／銀行、收入／支出；空格分開多個字＝都要符合
+  const words = q.toLowerCase().split(/[\s　]+/).filter(Boolean);
+  return liveEntries.filter(e=>{
+    const cat = (e.direction==='out' && e.account==='cash') ? catLabelOf(e.category||'misc') : '';
+    const hay = `${e.name||''} ${e.activity||''} ${e.item||''} ${e.note||''} ${e.envelopeNo||''} ${e.counterAcct||''} ${e.date||''} ${cat} ${e.enteredBy||''} ${e.account==='cash'?'現金':'銀行'} ${e.direction==='in'?'收入':'支出'}`.toLowerCase();
+    return words.every(w=>hay.includes(w));
+  });
 }
 function bindLiveEntryUi(){
   const box = document.getElementById('liveEntrySearch');
@@ -2635,8 +2644,13 @@ function renderLiveEntryTable(){
   const rows = found ? found : liveEntries.slice(0, liveEntryLimit);
   const info = document.getElementById('liveEntryInfo');
   const more = !found && liveEntries.length > rows.length;
+  const sumOf = (dir)=>found.filter(e=>(e.direction==='in')===(dir==='in')).reduce((s,e)=>s+(e.amount||0),0);
   info.textContent = found
-    ? `找到 ${found.length} 筆，合計 ${moneyPlain(found.reduce((s,e)=>s+(e.amount||0),0))}`
+    ? (()=>{ const ins = found.filter(e=>e.direction==='in').length, outs = found.length - ins;
+        const parts = [];
+        if(ins) parts.push(`收入 ${ins} 筆 ${moneyPlain(sumOf('in'))}`);
+        if(outs) parts.push(`支出 ${outs} 筆 ${moneyPlain(sumOf('out'))}`);
+        return `找到 ${found.length} 筆` + (parts.length ? `：${parts.join('，')}` : '，合計 0'); })()
     : `顯示最新 ${rows.length} 筆，共 ${liveEntries.length} 筆`;
   document.getElementById('liveEntryMoreBtn').style.display = more ? '' : 'none';
   document.getElementById('liveEntryAllBtn').style.display = more ? '' : 'none';
