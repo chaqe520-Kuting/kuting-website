@@ -220,6 +220,14 @@
     font-size:13px;font-family:"Noto Sans TC",sans-serif;
   }
   @media (max-width:760px){ .suggest-grid{grid-template-columns:1fr;} }
+  .exp-entries tbody tr:hover{background:#FBF3E4;}
+  @media (max-width:760px){
+    .exp-entries thead{display:none;}
+    .exp-entries, .exp-entries tbody, .exp-entries tr, .exp-entries td{display:block;width:100%;}
+    .exp-entries tr{border:1px solid #E3D3B0;border-radius:10px;padding:8px 12px;margin-bottom:8px;background:#FFFDF8;}
+    .exp-entries td{border:none;padding:3px 0;text-align:left !important;font-size:15px;}
+    .exp-entries td::before{content:attr(data-l)'：';color:#8C6A3A;font-size:13px;}
+  }
 
   .tab-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
 
@@ -899,6 +907,7 @@
           </table>
         </div>
         <div class="detail-total" id="expenseTotal"></div>
+        <div id="expenseEntriesWrap" style="margin-top:14px;"></div>
       </div>
 
       <div id="bankPane" style="display:none;">
@@ -1038,9 +1047,13 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.12';
+const APP_VERSION = 'v1.20.13';
 const APP_DATE = '2026-12-09';
 const CHANGELOG = [
+  { version:'v1.20.13', date:'2026-12-09', items:[
+    '點「現金支出分類佔比」圓餅圖的區塊，會自動捲到下方「支出分類」明細（以前有換分頁但畫面沒動，看起來像沒反應）',
+    '支出分類明細除了各月合計，再列出這個分類的逐筆登記（日期、姓名、項目、金額、登記人），點一筆可帶到上方修改'
+  ]},
   { version:'v1.20.12', date:'2026-12-09', items:[
     '「最近登記」搜尋框也可以找分類（例：祭祀、雜支，含自己填寫的分類）和登記人（例：葉懿青），也可打現金／銀行、收入／支出',
     '空格分開可以同時找，例如「祭祀 葉懿青」只列葉懿青登記的祭祀支出；找到後分開顯示收入、支出各幾筆、合計多少'
@@ -1515,9 +1528,14 @@ function renderPieChart(yearRows){
         if(!elements.length) return;
         const key = keys[elements[0].index];
         activeCategory = key;
+        document.getElementById('expenseSearch').value = '';
         showExpenseTab();
         renderExpensePane(yearRows);
+        // v1.20.13 明細在頁面下方，點了要捲過去才看得到
+        const pane = document.getElementById('expensePane');
+        if(pane) window.scrollTo({top: pane.getBoundingClientRect().top + window.scrollY - 80, behavior:'smooth'});
       },
+      onHover:(evt, elements)=>{ if(evt.native && evt.native.target) evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; },
       plugins:{
         title:{display:true, text:'現金支出分類佔比（點選可查看明細）', font:{size:13}, color:'#2B2420'},
         legend:{position:'bottom', labels:{boxWidth:12, font:{size:10.5}}}
@@ -1756,6 +1774,35 @@ function renderExpensePane(yearRows){
     totalText += `（另有 ${missingMonths.length} 個月分類明細暫缺，不含在此合計內）`;
   }
   document.getElementById('expenseTotal').textContent = totalText;
+  renderExpenseEntries(rowsInScope);
+}
+
+// v1.20.13 分類逐筆明細：網頁登記的現金支出逐筆列出（日期、姓名、項目、金額、登記人）
+function renderExpenseEntries(rowsInScope){
+  const wrap = document.getElementById('expenseEntriesWrap');
+  if(!wrap) return;
+  if(!activeCategory){ wrap.innerHTML = ''; return; }
+  const ym = new Set(rowsInScope.map(r=>`${r.year}-${r.month}`));
+  const list = liveEntries
+    .filter(e=>e.account==='cash' && e.direction==='out' && (e.category||'misc')===activeCategory && ym.has(`${e.year}-${e.month}`))
+    .sort((a,b)=> String(b.date||'').localeCompare(String(a.date||'')));
+  const label = escapeHtmlText(catLabelOf(activeCategory));
+  if(!list.length){
+    wrap.innerHTML = `<p class="muted">「${label}」在此範圍沒有網頁登記的逐筆資料（舊帳本匯入的月份只有月合計）。</p>`;
+    return;
+  }
+  const total = list.reduce((s,e)=>s+(e.amount||0),0);
+  wrap.innerHTML = `<h3 class="serif" style="font-size:16px;margin:0 0 8px;color:var(--temple-red-deep);">「${label}」逐筆明細（${list.length} 筆，${moneyPlain(total)}）</h3>
+    <div class="detail-table-wrap"><table class="exp-entries">
+      <thead><tr><th>日期</th><th>姓名</th><th>項目／摘要</th><th>金額</th><th>登記人</th></tr></thead>
+      <tbody>${list.map(e=>`<tr onclick="startEditEntry('${e.id}')" title="點一下帶到上方表單修改" style="cursor:pointer;">
+        <td data-l="日期">${escapeHtmlText(e.date||'')}</td>
+        <td data-l="姓名">${escapeHtmlText(e.name||'')}</td>
+        <td data-l="項目" style="text-align:left;">${escapeHtmlText([joinLabel(e.activity, e.item), e.note].filter(Boolean).join('　'))}</td>
+        <td data-l="金額">${moneyPlain(e.amount)}</td>
+        <td data-l="登記人">${escapeHtmlText(e.enteredBy||'')}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
 }
 
 let activeBankType = 'ALL';
