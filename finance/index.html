@@ -733,9 +733,25 @@
         <div class="form-footer">
           <button class="btn" id="submitEntryBtn">新增登記</button>
           <button class="btn secondary" id="cancelEditBtn" style="display:none;">取消編輯</button>
+          <button class="btn secondary" id="splitEntryBtn" style="display:none;">✂️ 拆成多筆明細</button>
           <button class="btn secondary" id="reconToggleBtn">📋 本月收支對帳 ▾</button>
           <button class="btn secondary" id="acctTableBtn">🔢 後 5 碼對照表</button>
           <span id="entryMsg" class="muted"></span>
+        </div>
+
+        <div class="cat-manager" id="splitBox" style="display:none;">
+          <p style="margin:0 0 6px;"><b id="splitTitle"></b></p>
+          <p class="muted" style="margin:0 0 10px;">把月底合計拆成一筆一筆（例如電費、瓦斯分開），日期、帳別、分類、姓名都沿用這筆。各筆金額加起來要等於原本金額；存好後原本那筆會標記刪除（留操作紀錄，可在操作紀錄查到），換成拆好的幾筆。</p>
+          <div id="splitRows"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;">
+            <button type="button" class="btn secondary" id="splitAddBtn" style="min-height:44px;">＋ 再加一筆</button>
+            <span id="splitSum" style="font-size:16px;"></span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+            <button type="button" class="btn" id="splitSaveBtn" style="min-height:44px;">存成多筆</button>
+            <button type="button" class="btn secondary" id="splitCancelBtn" style="min-height:44px;">取消</button>
+            <span class="muted" id="splitMsg"></span>
+          </div>
         </div>
 
         <div class="recon-box" id="reconBox" style="display:none;">
@@ -1064,9 +1080,13 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.15';
+const APP_VERSION = 'v1.20.16';
 const APP_DATE = '2026-12-09';
 const CHANGELOG = [
+  { version:'v1.20.16', date:'2026-12-09', items:[
+    '支出分類逐筆明細把「項目／摘要」和「備註」分開兩欄顯示；沒填項目的會標「未填，點這筆補上」（9/30、10/31 月底合計那幾筆當初沒填項目）',
+    '編輯一筆支出時多了「✂️ 拆成多筆明細」：月底一次登記的合計（例如水電瓦斯 5,850）可以拆成電費、瓦斯…一筆一筆，各填項目和金額，合計要等於原本金額；存好後原本那筆標記刪除，換成拆好的幾筆，點月份就看得出明細'
+  ]},
   { version:'v1.20.15', date:'2026-12-09', items:[
     '現金支出分類的各月金額可以點：點某個月，下方逐筆明細只列那個月的登記（日期、姓名、項目、金額、登記人），再點一次或按「看全部月份」回到全部'
   ]},
@@ -1833,11 +1853,12 @@ function renderExpenseEntries(rowsInScope){
   const total = list.reduce((s,e)=>s+(e.amount||0),0);
   wrap.innerHTML = `<h3 class="serif" style="font-size:16px;margin:0 0 8px;color:var(--temple-red-deep);">「${label}」逐筆明細（${list.length} 筆，${moneyPlain(total)}）${backBtn}</h3>
     <div class="detail-table-wrap"><table class="exp-entries">
-      <thead><tr><th>日期</th><th>姓名</th><th>項目／摘要</th><th>金額</th><th>登記人</th></tr></thead>
+      <thead><tr><th>日期</th><th>姓名</th><th>項目／摘要</th><th>備註</th><th>金額</th><th>登記人</th></tr></thead>
       <tbody>${list.map(e=>`<tr onclick="startEditEntry('${e.id}')" title="點一下帶到上方表單修改" style="cursor:pointer;">
         <td data-l="日期">${escapeHtmlText(e.date||'')}</td>
         <td data-l="姓名">${escapeHtmlText(e.name||'')}</td>
-        <td data-l="項目" style="text-align:left;">${escapeHtmlText([joinLabel(e.activity, e.item), e.note].filter(Boolean).join('　'))}</td>
+        <td data-l="項目／摘要" style="text-align:left;">${joinLabel(e.activity, e.item) ? escapeHtmlText(joinLabel(e.activity, e.item)) : '<span class="muted" style="font-size:13px;">（未填，點這筆補上，或拆成多筆）</span>'}</td>
+        <td data-l="備註" style="text-align:left;">${escapeHtmlText(e.note||'')}</td>
         <td data-l="金額">${moneyPlain(e.amount)}</td>
         <td data-l="登記人">${escapeHtmlText(e.enteredBy||'')}</td>
       </tr>`).join('')}</tbody>
@@ -2380,6 +2401,77 @@ function setEntryCategoryValue(v){
   if(v === CAT_CUSTOM_OPT) sel.value = CAT_CUSTOM_OPT;
   toggleEntryCategoryCustom();
 }
+// v1.20.16 拆成多筆明細：月底一次登記的合計，拆成一筆一筆（新增幾筆＋原本那筆標記刪除，都走 saveEntryWithLog）
+function splitRowHtml(item, amt){
+  return `<div class="cat-row split-row">
+    <input type="text" class="split-item" maxlength="40" placeholder="項目，例如：電費" value="${escapeHtmlText(item||'')}">
+    <input type="text" class="split-amt" inputmode="numeric" placeholder="金額" value="${amt ? escapeHtmlText(String(amt)) : ''}" style="flex:0 1 140px;">
+    <button type="button" class="btn secondary split-del" aria-label="刪除這一筆">✕</button>
+  </div>`;
+}
+function splitAmountOf(v){ const n = Number(String(v||'').replace(/[,，\s]/g,'')); return isFinite(n) && n > 0 ? Math.round(n) : 0; }
+function splitRefresh(){
+  const e = liveEntries.find(x=>x.id===editingEntryId);
+  const total = e ? (e.amount||0) : 0;
+  const sum = [...document.querySelectorAll('#splitRows .split-amt')].reduce((s,i)=>s+splitAmountOf(i.value),0);
+  const el = document.getElementById('splitSum');
+  const diff = total - sum;
+  el.innerHTML = `合計 ${moneyPlain(sum)} ／ 原本 ${moneyPlain(total)}` + (diff===0 ? '　<span style="color:#3F6B54;font-weight:700;">✓ 相符</span>' : `　<span style="color:#8C2A26;font-weight:700;">${diff>0?'還差':'多了'} ${moneyPlain(Math.abs(diff))}</span>`);
+}
+function openSplitBox(){
+  const e = liveEntries.find(x=>x.id===editingEntryId);
+  if(!e) return;
+  document.getElementById('splitTitle').textContent = `${e.date}　${e.account==='cash'?'現金':'銀行'}支出　${moneyPlain(e.amount)}　${catLabelOf(e.account==='cash' ? (e.category||'misc') : '')}`;
+  document.getElementById('splitRows').innerHTML = splitRowHtml(e.item||'', '') + splitRowHtml('', '');
+  document.getElementById('splitMsg').textContent = '';
+  document.getElementById('splitBox').style.display = '';
+  splitRefresh();
+  document.querySelector('#splitRows .split-item').focus({preventScroll:true});
+}
+async function saveSplit(){
+  const msg = document.getElementById('splitMsg');
+  const id = editingEntryId;
+  if(!currentUser || !id){ msg.textContent = '請先選一筆登記'; return; }
+  const lines = [...document.querySelectorAll('#splitRows .split-row')].map(r=>({
+    item: r.querySelector('.split-item').value.trim(), amount: splitAmountOf(r.querySelector('.split-amt').value)
+  })).filter(l=>l.item || l.amount);
+  if(lines.length < 2){ msg.textContent = '至少要拆成 2 筆。'; return; }
+  if(lines.some(l=>!l.amount)){ msg.textContent = '每一筆都要填金額。'; return; }
+  if(lines.some(l=>!l.item)){ msg.textContent = '每一筆都要填項目，才看得出明細。'; return; }
+  const btn = document.getElementById('splitSaveBtn');
+  btn.disabled = true;
+  try{
+    const before = await getEntryFromServer(id);
+    if(!before || before.deleted){ msg.textContent = '這筆已經不存在，請重新整理'; return; }
+    const sum = lines.reduce((s,l)=>s+l.amount,0);
+    if(sum !== Math.round(before.amount)){ msg.textContent = `各筆合計 ${moneyPlain(sum)} 和原本 ${moneyPlain(before.amount)} 不同，請調整。`; return; }
+    if(!confirm(`把這筆 ${moneyPlain(before.amount)} 拆成 ${lines.length} 筆？\n` + lines.map(l=>`・${l.item}　${moneyPlain(l.amount)}`).join('\n'))) return;
+    const now = new Date().toISOString();
+    const keep = ['date','year','month','account','direction','category','name','activity','note','envelopeNo','counterAcct'];
+    let made = 0;
+    for(const l of lines){
+      msg.textContent = `儲存中… ${made+1}／${lines.length}`;
+      const entry = {};
+      keep.forEach(k=>{ if(before[k] !== undefined) entry[k] = before[k]; });
+      Object.assign(entry, {
+        item: l.item, amount: l.amount, splitFrom: id,
+        enteredBy: currentUser.name, createdAt: now, updatedAt: now, deleted: false,
+      });
+      await saveEntryWithLog(null, null, entry, 'create');
+      made++;
+    }
+    msg.textContent = '標記原本那筆…';
+    await saveEntryWithLog(id, before, Object.assign({}, before, {
+      deleted: true, deletedAt: now, deletedBy: currentUser.name, updatedAt: now, splitInto: lines.length
+    }), 'delete');
+    clearEntryForm();
+    document.getElementById('entryMsg').textContent = `已拆成 ${lines.length} 筆明細`;
+  }catch(err){
+    console.error(err);
+    msg.textContent = '儲存失敗：' + (err && err.code === 'permission-denied' ? '權限不足，請重新整理頁面' : (err && err.message || err)) + '（已存好的幾筆會留著，原本那筆沒刪，請到最近登記確認）';
+  }finally{ btn.disabled = false; }
+}
+
 // v1.20.14 管理分類：自填分類可改名、刪除（連同登記一起更新，每筆走 saveEntryWithLog 留紀錄）
 function catEntries(k){
   return liveEntries.filter(e=>e.account==='cash' && e.direction==='out' && (e.category||'misc')===k);
@@ -2640,6 +2732,8 @@ function clearEntryForm(){
   editingEntryId = null;
   document.getElementById('submitEntryBtn').textContent = '新增登記';
   document.getElementById('cancelEditBtn').style.display = 'none';
+  document.getElementById('splitEntryBtn').style.display = 'none';
+  document.getElementById('splitBox').style.display = 'none';
   renderBalancePreview();
 }
 
@@ -2747,6 +2841,8 @@ function startEditEntry(id){
   }
   document.getElementById('submitEntryBtn').textContent = '更新這筆登記';
   document.getElementById('cancelEditBtn').style.display = '';
+  document.getElementById('splitEntryBtn').style.display = (e.direction==='out') ? '' : 'none';
+  document.getElementById('splitBox').style.display = 'none';
   window.scrollTo({top: document.getElementById('entrySection').offsetTop - 10, behavior:'smooth'});
 }
 
@@ -5345,6 +5441,12 @@ function init(){
   document.getElementById('entryDirection').addEventListener('change', ()=>{ toggleEntryDirectionFields(); renderBalancePreview(); });
   document.getElementById('entryAccount').addEventListener('change', ()=>{ toggleEntryDirectionFields(); renderBalancePreview(); });
   document.getElementById('entryCategory').addEventListener('change', toggleEntryCategoryCustom);
+  document.getElementById('splitEntryBtn').addEventListener('click', openSplitBox);
+  document.getElementById('splitCancelBtn').addEventListener('click', ()=>{ document.getElementById('splitBox').style.display = 'none'; });
+  document.getElementById('splitAddBtn').addEventListener('click', ()=>{ document.getElementById('splitRows').insertAdjacentHTML('beforeend', splitRowHtml('', '')); splitRefresh(); });
+  document.getElementById('splitRows').addEventListener('input', splitRefresh);
+  document.getElementById('splitRows').addEventListener('click', ev=>{ const b = ev.target.closest('.split-del'); if(b){ b.closest('.split-row').remove(); splitRefresh(); } });
+  document.getElementById('splitSaveBtn').addEventListener('click', saveSplit);
   document.getElementById('toggleCatManagerBtn').addEventListener('click', ()=>{
     const box = document.getElementById('catManager');
     const open = box.style.display==='none';
