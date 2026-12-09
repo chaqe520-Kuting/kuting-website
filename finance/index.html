@@ -228,7 +228,10 @@
   .cat-row select{min-height:44px;font-size:16px;}
   .cat-row .btn{min-height:44px;}
   .cat-row .cat-count{color:#8C6A3A;font-size:14px;white-space:nowrap;}
-  .exp-entries tbody tr:hover{background:#FBF3E4;}
+  .exp-entries tbody tr:hover, .exp-month-row:hover{background:#FBF3E4;}
+  .exp-month-row{cursor:pointer;}
+  .exp-month-link{text-decoration:underline dotted;}
+  .exp-month-row.picked td{background:#F6E7C8;font-weight:700;}
   @media (max-width:760px){
     .exp-entries thead{display:none;}
     .exp-entries, .exp-entries tbody, .exp-entries tr, .exp-entries td{display:block;width:100%;}
@@ -908,7 +911,7 @@
       </div>
 
       <div id="expensePane" style="display:none;">
-        <p class="muted">點選下方分類，或直接點圓餅圖的區塊，查看各月支出金額；也可用關鍵字搜尋分類名稱。</p>
+        <p class="muted">點選下方分類，或直接點圓餅圖的區塊，查看各月支出金額；點某個月的金額，下方列出那個月的登記細項。也可用關鍵字搜尋分類名稱。</p>
         <input type="text" id="expenseSearch" class="search-box" placeholder="輸入分類關鍵字搜尋（例如：瓦斯、師父）...">
         <div class="pill-row" id="categoryPills"></div>
         <div class="detail-table-wrap">
@@ -1061,9 +1064,12 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.14';
+const APP_VERSION = 'v1.20.15';
 const APP_DATE = '2026-12-09';
 const CHANGELOG = [
+  { version:'v1.20.15', date:'2026-12-09', items:[
+    '現金支出分類的各月金額可以點：點某個月，下方逐筆明細只列那個月的登記（日期、姓名、項目、金額、登記人），再點一次或按「看全部月份」回到全部'
+  ]},
   { version:'v1.20.14', date:'2026-12-09', items:[
     '登記表單分類旁新增「⚙️ 管理分類」：自己填寫的分類可以改名稱或刪除，顯示每個分類用了幾筆',
     '改名會把用到這個分類的登記一起改；改成已有的分類名稱就合併過去。刪除時選要改成哪個分類（預設雜支其他），登記本身不會刪；每筆都留操作紀錄',
@@ -1784,7 +1790,7 @@ function renderExpensePane(yearRows){
   wireSortHeaders('expenseTable', 'expense', ()=>renderExpensePane(yearRows));
 
   document.getElementById('expenseBody').innerHTML = rowsWithCat.map(r=>`
-    <tr><td>${rowLabel(r)}</td><td class="expense-amount">${moneyPlain(r.categories[activeCategory])}</td></tr>
+    <tr class="exp-month-row${expenseMonthPick===`${r.year}-${r.month}` ? ' picked' : ''}" data-ym="${r.year}-${r.month}" title="點一下列出這個月的登記細項"><td>${rowLabel(r)}</td><td class="expense-amount"><span class="exp-month-link">${moneyPlain(r.categories[activeCategory])}</span></td></tr>
   `).join('') || `<tr><td colspan="2" class="muted">此範圍此分類暫無明細資料</td></tr>`;
 
   const missingMonths = rowsInScope.filter(r=> !r.categories || Object.keys(r.categories).length===0);
@@ -1794,8 +1800,19 @@ function renderExpensePane(yearRows){
     totalText += `（另有 ${missingMonths.length} 個月分類明細暫缺，不含在此合計內）`;
   }
   document.getElementById('expenseTotal').textContent = totalText;
-  renderExpenseEntries(rowsInScope);
+  // v1.20.15 點各月金額 → 只列那個月的登記細項；再點一次回到全部
+  if(expenseMonthPick && !rowsWithCat.some(r=>`${r.year}-${r.month}`===expenseMonthPick)) expenseMonthPick = '';
+  document.querySelectorAll('#expenseBody .exp-month-row').forEach(tr=>{
+    tr.addEventListener('click', ()=>{
+      expenseMonthPick = expenseMonthPick===tr.dataset.ym ? '' : tr.dataset.ym;
+      renderExpensePane(yearRows);
+      const w = document.getElementById('expenseEntriesWrap');
+      if(w && expenseMonthPick) window.scrollTo({top: w.getBoundingClientRect().top + window.scrollY - 80, behavior:'smooth'});
+    });
+  });
+  renderExpenseEntries(expenseMonthPick ? rowsInScope.filter(r=>`${r.year}-${r.month}`===expenseMonthPick) : rowsInScope);
 }
+var expenseMonthPick = '';
 
 // v1.20.13 分類逐筆明細：網頁登記的現金支出逐筆列出（日期、姓名、項目、金額、登記人）
 function renderExpenseEntries(rowsInScope){
@@ -1806,13 +1823,15 @@ function renderExpenseEntries(rowsInScope){
   const list = liveEntries
     .filter(e=>e.account==='cash' && e.direction==='out' && (e.category||'misc')===activeCategory && ym.has(`${e.year}-${e.month}`))
     .sort((a,b)=> String(b.date||'').localeCompare(String(a.date||'')));
-  const label = escapeHtmlText(catLabelOf(activeCategory));
+  let label = escapeHtmlText(catLabelOf(activeCategory));
+  if(expenseMonthPick){ const [y,m] = expenseMonthPick.split('-').map(Number); label += `・${isCombinedView() ? y + '年' : ''}${m}月`; }
+  const backBtn = expenseMonthPick ? ` <button type="button" class="btn secondary" style="min-height:44px;margin-left:8px;" onclick="expenseMonthPick='';render();">看全部月份</button>` : '';
   if(!list.length){
-    wrap.innerHTML = `<p class="muted">「${label}」在此範圍沒有網頁登記的逐筆資料（舊帳本匯入的月份只有月合計）。</p>`;
+    wrap.innerHTML = `<p class="muted">「${label}」沒有網頁登記的逐筆資料（舊帳本匯入的月份只有月合計）。${backBtn}</p>`;
     return;
   }
   const total = list.reduce((s,e)=>s+(e.amount||0),0);
-  wrap.innerHTML = `<h3 class="serif" style="font-size:16px;margin:0 0 8px;color:var(--temple-red-deep);">「${label}」逐筆明細（${list.length} 筆，${moneyPlain(total)}）</h3>
+  wrap.innerHTML = `<h3 class="serif" style="font-size:16px;margin:0 0 8px;color:var(--temple-red-deep);">「${label}」逐筆明細（${list.length} 筆，${moneyPlain(total)}）${backBtn}</h3>
     <div class="detail-table-wrap"><table class="exp-entries">
       <thead><tr><th>日期</th><th>姓名</th><th>項目／摘要</th><th>金額</th><th>登記人</th></tr></thead>
       <tbody>${list.map(e=>`<tr onclick="startEditEntry('${e.id}')" title="點一下帶到上方表單修改" style="cursor:pointer;">
