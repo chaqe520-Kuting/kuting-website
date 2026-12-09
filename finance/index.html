@@ -220,6 +220,14 @@
     font-size:13px;font-family:"Noto Sans TC",sans-serif;
   }
   @media (max-width:760px){ .suggest-grid{grid-template-columns:1fr;} }
+  .cat-manager{border:1px solid #E3D3B0;border-radius:12px;padding:14px;margin:0 0 16px;background:#FFFDF8;}
+  .cat-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #E3D3B0;}
+  .cat-row:last-child{border-bottom:none;}
+  .cat-row .cat-name{flex:1 1 180px;font-size:16px;}
+  .cat-row input[type=text]{flex:1 1 180px;min-height:44px;font-size:16px;}
+  .cat-row select{min-height:44px;font-size:16px;}
+  .cat-row .btn{min-height:44px;}
+  .cat-row .cat-count{color:#8C6A3A;font-size:14px;white-space:nowrap;}
   .exp-entries tbody tr:hover{background:#FBF3E4;}
   @media (max-width:760px){
     .exp-entries thead{display:none;}
@@ -686,7 +694,13 @@
           </div>
           <div style="grid-column:span 2;align-self:end;">
             <span class="muted">現金支出請選分類，才會統計到支出分類圓餅圖。選單沒有的，選「✏️ 自己填寫…」輸入新分類，下次就會出現在選單。</span>
+            <button type="button" class="btn secondary" id="toggleCatManagerBtn" style="margin-top:6px;min-height:44px;">⚙️ 管理分類 ▾</button>
           </div>
+        </div>
+        <div id="catManager" class="cat-manager" style="display:none;">
+          <p class="muted" style="margin:0 0 10px;">自己填寫的分類可以改名稱或刪除；改名或刪除會一起更新用到這個分類的所有登記（每筆都留操作紀錄）。刪除後那些登記改成你選的分類。內建分類固定不能改（舊帳本的月合計用它）。</p>
+          <div id="catManagerList"></div>
+          <div class="muted" id="catManagerMsg" style="margin-top:8px;"></div>
         </div>
 
         <datalist id="nameList"></datalist>
@@ -1047,9 +1061,14 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.13';
+const APP_VERSION = 'v1.20.14';
 const APP_DATE = '2026-12-09';
 const CHANGELOG = [
+  { version:'v1.20.14', date:'2026-12-09', items:[
+    '登記表單分類旁新增「⚙️ 管理分類」：自己填寫的分類可以改名稱或刪除，顯示每個分類用了幾筆',
+    '改名會把用到這個分類的登記一起改；改成已有的分類名稱就合併過去。刪除時選要改成哪個分類（預設雜支其他），登記本身不會刪；每筆都留操作紀錄',
+    '內建分類（拜拜用品／祭祀等 7 個）固定不能改，因為舊帳本的月合計用它'
+  ]},
   { version:'v1.20.13', date:'2026-12-09', items:[
     '點「現金支出分類佔比」圓餅圖的區塊，會自動捲到下方「支出分類」明細（以前有換分頁但畫面沒動，看起來像沒反應）',
     '支出分類明細除了各月合計，再列出這個分類的逐筆登記（日期、姓名、項目、金額、登記人），點一筆可帶到上方修改'
@@ -1328,6 +1347,7 @@ function renderChangelog(){
   `).join('');
 }
 const CAT_LABELS = {worship:'拜拜用品／祭祀', food:'餐飲／菜錢', flowers:'水果／花材', util:'水電瓦斯', master:'師父／供養', equip:'設備家具', misc:'雜支其他'};
+const BUILTIN_CATS = Object.keys(CAT_LABELS);
 const CAT_COLORS = ['#8C2A26','#B8862E','#3F6B54','#D9AE5D','#6E1F1C','#7A8B6F','#C99A4A'];
 
 let monthsData = [];
@@ -2312,6 +2332,7 @@ function registerCustomCats(entries){
     if(c && c !== CAT_CUSTOM_OPT && !CAT_LABELS[c]){ CAT_LABELS[c] = c; added = true; }
   });
   if(added) populateEntryCategorySelect();
+  if(!catBusy) renderCatManager();
 }
 function populateEntryCategorySelect(){
   const sel = document.getElementById('entryCategory');
@@ -2340,6 +2361,91 @@ function setEntryCategoryValue(v){
   if(v === CAT_CUSTOM_OPT) sel.value = CAT_CUSTOM_OPT;
   toggleEntryCategoryCustom();
 }
+// v1.20.14 管理分類：自填分類可改名、刪除（連同登記一起更新，每筆走 saveEntryWithLog 留紀錄）
+function catEntries(k){
+  return liveEntries.filter(e=>e.account==='cash' && e.direction==='out' && (e.category||'misc')===k);
+}
+function renderCatManager(){
+  const box = document.getElementById('catManagerList');
+  if(!box || document.getElementById('catManager').style.display==='none') return;
+  const keys = Object.keys(CAT_LABELS);
+  box.innerHTML = keys.map(k=>{
+    const n = catEntries(k).length;
+    const kk = escapeHtmlText(k);
+    if(BUILTIN_CATS.includes(k)){
+      return `<div class="cat-row"><span class="cat-name">${escapeHtmlText(CAT_LABELS[k])}</span><span class="cat-count">${n} 筆・內建</span></div>`;
+    }
+    const others = keys.filter(o=>o!==k).map(o=>`<option value="${escapeHtmlText(o)}"${o==='misc'?' selected':''}>${escapeHtmlText(CAT_LABELS[o])}</option>`).join('');
+    return `<div class="cat-row" data-cat="${kk}">
+      <input type="text" class="cat-rename" maxlength="20" value="${kk}" aria-label="分類名稱">
+      <span class="cat-count">${n} 筆</span>
+      <button type="button" class="btn" data-act="rename">儲存名稱</button>
+      <span class="muted" style="font-size:14px;">刪除後改成</span>
+      <select class="cat-moveto" aria-label="刪除後改成">${others}</select>
+      <button type="button" class="btn secondary" data-act="delete">刪除</button>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('.cat-row[data-cat] .btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const row = btn.closest('.cat-row');
+      const k = row.dataset.cat;
+      if(btn.dataset.act==='rename') renameCategory(k, row.querySelector('.cat-rename').value);
+      else deleteCategory(k, row.querySelector('.cat-moveto').value);
+    });
+  });
+}
+let catBusy = false;
+async function moveCategoryEntries(fromKey, toKey, action){
+  const msg = document.getElementById('catManagerMsg');
+  const list = catEntries(fromKey);
+  let done = 0, failed = 0;
+  for(const e of list){
+    msg.textContent = `${action}中… ${done + failed + 1}／${list.length}`;
+    try{
+      const before = await getEntryFromServer(e.id);
+      if(!before || before.deleted){ done++; continue; }
+      await saveEntryWithLog(e.id, before, Object.assign({}, before, {
+        category: toKey, updatedAt: new Date().toISOString()
+      }), 'update');
+      done++;
+    }catch(err){ console.error(err); failed++; }
+  }
+  return {done, failed, total:list.length};
+}
+async function renameCategory(k, newName){
+  if(catBusy) return;
+  const msg = document.getElementById('catManagerMsg');
+  const t = String(newName||'').trim().replace(/\s+/g,' ').slice(0,20);
+  if(!t){ msg.textContent = '請輸入新的分類名稱。'; return; }
+  if(t === k){ msg.textContent = '名稱沒有改變。'; return; }
+  const hit = Object.keys(CAT_LABELS).find(o=>o!==k && (CAT_LABELS[o]===t || o===t));
+  const target = hit || t;
+  const n = catEntries(k).length;
+  const tip = hit ? `「${t}」已經有了，會把「${k}」的 ${n} 筆併進「${CAT_LABELS[hit]}」。` : `把「${k}」改名為「${t}」，${n} 筆登記一起更新。`;
+  if(!confirm(tip + '\n\n確定嗎？')) return;
+  catBusy = true;
+  try{
+    const r = await moveCategoryEntries(k, target, '改名');
+    if(!r.failed){ if(!BUILTIN_CATS.includes(k)) delete CAT_LABELS[k]; if(!CAT_LABELS[target]) CAT_LABELS[target] = target; }
+    msg.textContent = r.failed ? `已更新 ${r.done} 筆，${r.failed} 筆失敗（可能網路中斷），請再按一次。` : `完成：已改名，更新 ${r.done} 筆。`;
+  } finally { catBusy = false; }
+  populateEntryCategorySelect(); renderCatManager(); try{ rebuildLiveDerived(); render(); }catch(e){}
+}
+async function deleteCategory(k, moveTo){
+  if(catBusy) return;
+  const msg = document.getElementById('catManagerMsg');
+  if(!moveTo || moveTo===k) moveTo = 'misc';
+  const n = catEntries(k).length;
+  if(!confirm(`刪除分類「${k}」？\n用到它的 ${n} 筆登記會改成「${catLabelOf(moveTo)}」（登記本身不會刪掉）。`)) return;
+  catBusy = true;
+  try{
+    const r = await moveCategoryEntries(k, moveTo, '刪除');
+    if(!r.failed) delete CAT_LABELS[k];
+    msg.textContent = r.failed ? `已改 ${r.done} 筆，${r.failed} 筆失敗（可能網路中斷），請再按一次。` : `完成：已刪除「${k}」，${r.done} 筆改成「${catLabelOf(moveTo)}」。`;
+  } finally { catBusy = false; }
+  populateEntryCategorySelect(); renderCatManager(); try{ rebuildLiveDerived(); render(); }catch(e){}
+}
+
 // 送出用：自己填寫的文字若和現有分類名稱相同，就用那個分類
 function readEntryCategory(){
   const v = document.getElementById('entryCategory').value;
@@ -5220,6 +5326,13 @@ function init(){
   document.getElementById('entryDirection').addEventListener('change', ()=>{ toggleEntryDirectionFields(); renderBalancePreview(); });
   document.getElementById('entryAccount').addEventListener('change', ()=>{ toggleEntryDirectionFields(); renderBalancePreview(); });
   document.getElementById('entryCategory').addEventListener('change', toggleEntryCategoryCustom);
+  document.getElementById('toggleCatManagerBtn').addEventListener('click', ()=>{
+    const box = document.getElementById('catManager');
+    const open = box.style.display==='none';
+    box.style.display = open ? '' : 'none';
+    document.getElementById('toggleCatManagerBtn').textContent = open ? '⚙️ 管理分類 ▴' : '⚙️ 管理分類 ▾';
+    renderCatManager();
+  });
   document.getElementById('entryAmount').addEventListener('input', ev=>{ formatAmountInput(ev.target); renderBalancePreview(); });
   document.getElementById('submitEntryBtn').addEventListener('click', handleSubmitEntry);
   document.getElementById('cancelEditBtn').addEventListener('click', clearEntryForm);
