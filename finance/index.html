@@ -700,6 +700,13 @@
             <button type="button" class="btn secondary" id="toggleCatManagerBtn" style="margin-top:6px;min-height:44px;">⚙️ 管理分類 ▾</button>
           </div>
         </div>
+        <div id="entryXferWrap" style="display:none;margin:-4px 0 14px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:16px;min-height:44px;cursor:pointer;">
+            <input type="checkbox" id="entryXfer" style="width:22px;height:22px;">
+            💵 這是現金存入銀行（自動補一筆同日同額的現金支出，兩筆連結；算轉帳，不算收入支出）
+          </label>
+          <div class="muted" id="entryXferHint" style="font-size:13.5px;"></div>
+        </div>
         <div id="catManager" class="cat-manager" style="display:none;">
           <p class="muted" style="margin:0 0 10px;">自己填寫的分類可以改名稱或刪除；改名或刪除會一起更新用到這個分類的所有登記（每筆都留操作紀錄）。刪除後那些登記改成你選的分類。內建分類固定不能改（舊帳本的月合計用它）。</p>
           <div id="catManagerList"></div>
@@ -797,6 +804,8 @@
 
         <div style="margin-top:22px;">
           <button class="btn secondary small" id="toggleSuggestEditorBtn">管理登記建議清單 ▾</button>
+          <button class="btn secondary small" id="xferFixBtn" title="把以前登記的銀行「現金存入」和現金那一筆配對起來">💵 整理現金存入配對</button>
+          <span class="muted" id="xferFixMsg"></span>
           <button class="btn secondary small" id="exportSuggestBtn" style="margin-left:8px;">匯出建議清單</button>
         </div>
         <div id="suggestEditor" style="display:none;margin-top:14px;">
@@ -1080,9 +1089,15 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.16';
-const APP_DATE = '2026-12-09';
+const APP_VERSION = 'v1.20.17';
+const APP_DATE = '2026-12-11';
 const CHANGELOG = [
+  { version:'v1.20.17', date:'2026-12-11', items:[
+    '現金存入銀行自動配對：登記銀行收入「現金存入／現金轉入」（手動、銀行截圖、語音都算）時，自動補一筆同日同額的現金支出（分類：現金轉銀行），兩筆互相連結；前後 10 天內已經有出納記的現金存入支出就直接對上，不會重複記',
+    '這兩筆算轉帳：只讓現金減少、銀行增加，不算進總收入、總支出和支出分類圓餅圖；月份明細備註會寫「現金存入銀行 ○○（轉帳）」',
+    '改其中一筆的日期或金額，另一筆跟著改；刪除時兩筆一起刪；銀行那筆取消勾選「這是現金存入銀行」就解除連結（自動補的那筆會刪除）',
+    '最近登記下方「💵 整理現金存入配對」：把以前登記、還沒配對的銀行現金存入一次配好（先列出清單確認）'
+  ]},
   { version:'v1.20.16', date:'2026-12-09', items:[
     '支出分類逐筆明細把「項目／摘要」和「備註」分開兩欄顯示；沒填項目的會標「未填，點這筆補上」（9/30、10/31 月底合計那幾筆當初沒填項目）',
     '編輯一筆支出時多了「✂️ 拆成多筆明細」：月底一次登記的合計（例如水電瓦斯 5,850）可以拆成電費、瓦斯…一筆一筆，各填項目和金額，合計要等於原本金額；存好後原本那筆標記刪除，換成拆好的幾筆，點月份就看得出明細'
@@ -1436,12 +1451,12 @@ function computeRows(){
   let cum = null, cumCash = null, cumBank = null;
   let lastYear = null;
   return monthsData.map(m=>{
-    const net = (m.cashIn||0) - (m.cashOut||0) + (m.bankIn||0) - (m.bankOut||0);
-    const netCash = (m.cashIn||0) - (m.cashOut||0);
-    const netBank = (m.bankIn||0) - (m.bankOut||0);
-    const hasData = m.cashIn!==null || m.cashOut!==null || m.bankIn!==null || m.bankOut!==null;
-    const hasCash = m.cashIn!==null || m.cashOut!==null;
-    const hasBank = m.bankIn!==null || m.bankOut!==null;
+    const net = (m.cashIn||0) - (m.cashOut||0) + (m.bankIn||0) - (m.bankOut||0) - (m.xferCash||0) + (m.xferBank||0);
+    const netCash = (m.cashIn||0) - (m.cashOut||0) - (m.xferCash||0);
+    const netBank = (m.bankIn||0) - (m.bankOut||0) + (m.xferBank||0);
+    const hasData = m.cashIn!==null || m.cashOut!==null || m.bankIn!==null || m.bankOut!==null || !!m.xferCash || !!m.xferBank;
+    const hasCash = m.cashIn!==null || m.cashOut!==null || !!m.xferCash;
+    const hasBank = m.bankIn!==null || m.bankOut!==null || !!m.xferBank;
     // 每個年度的第一筆資料列（不一定是1月，例如113年從7月才開始記帳），
     // 如果有指定期初結餘，就從該金額重新起算（例如115年改採實際盤點金額）
     if(m.year !== lastYear){
@@ -2057,8 +2072,21 @@ function rebuildLiveDerived(){
 
   liveEntries.forEach(e=>{
     const key = `${e.year}-${e.month}`;
-    if(!byYM[key]) byYM[key] = {year:e.year, month:e.month, cashIn:0, cashOut:0, bankIn:0, bankOut:0, categories:{}};
+    if(!byYM[key]) byYM[key] = {year:e.year, month:e.month, cashIn:0, cashOut:0, bankIn:0, bankOut:0, xferCash:0, xferBank:0, categories:{}};
     const acc = byYM[key];
+    // v1.20.17 現金存入銀行（transfer）：只搬現金→銀行，不算收入、支出、圓餅圖
+    if(e.transfer && e.pairId){
+      if(e.account === 'cash' && e.direction === 'out'){
+        acc.xferCash += e.amount;
+        LIVE_CASH_EXPENSE.push({year:e.year, month:e.month, name:e.name||'', item:(joinLabel(e.activity, e.item) || '現金存入銀行') + '（轉帳）', amount:e.amount, extra:liveExtra(e)});
+        return;
+      }
+      if(e.account === 'bank' && e.direction === 'in'){
+        acc.xferBank += e.amount;
+        LIVE_BANK.push([e.year, e.month, e.name||'', joinLabel(e.activity, e.item) + '（轉帳）', e.amount, e.direction, liveExtra(e)]);
+        return;
+      }
+    }
     if(e.account === 'cash'){
       if(e.direction === 'in'){
         acc.cashIn += e.amount;
@@ -2087,6 +2115,7 @@ function rebuildLiveDerived(){
       merged.push({
         year:r.year, month:r.month,
         cashIn:r.cashIn||null, cashOut:r.cashOut||null, bankIn:r.bankIn||null, bankOut:r.bankOut||null,
+        xferCash:r.xferCash||0, xferBank:r.xferBank||0,
         note:'網頁即時登記', categories:r.categories
       });
       return;
@@ -2096,6 +2125,8 @@ function rebuildLiveDerived(){
     m.cashOut = addField(m.cashOut, r.cashOut);
     m.bankIn = addField(m.bankIn, r.bankIn);
     m.bankOut = addField(m.bankOut, r.bankOut);
+    m.xferCash = (m.xferCash||0) + (r.xferCash||0);
+    m.xferBank = (m.xferBank||0) + (r.xferBank||0);
     m.categories = Object.assign({}, m.categories||{});
     Object.keys(r.categories).forEach(c=>{ m.categories[c] = (m.categories[c]||0) + r.categories[c]; });
     if(!hadCash && (r.cashIn || r.cashOut)){
@@ -2106,6 +2137,13 @@ function rebuildLiveDerived(){
     }
   });
 
+  // 轉帳寫在備註，月份表看得出現金少了是因為存進銀行
+  merged.forEach(m=>{
+    if(m.xferCash || m.xferBank){
+      const t = m.xferCash === m.xferBank ? `現金存入銀行 ${moneyPlain(m.xferCash)}（轉帳，不算收支）` : `現金轉出 ${moneyPlain(m.xferCash||0)}、銀行轉入 ${moneyPlain(m.xferBank||0)}（轉帳，不算收支）`;
+      m.note = [m.note, t].filter(Boolean).join('；');
+    }
+  });
   monthsData = merged;
   monthsData.sort((a,b)=> a.year - b.year || a.month - b.month);
   refreshYearPicker();
@@ -2401,6 +2439,114 @@ function setEntryCategoryValue(v){
   if(v === CAT_CUSTOM_OPT) sel.value = CAT_CUSTOM_OPT;
   toggleEntryCategoryCustom();
 }
+// v1.20.17 現金存入銀行自動配對：銀行收入「現金存入／轉入」→ 同日同額現金支出，兩筆 transfer:true、互記 pairId
+const XFER_BANK_RE = /現金(存入|轉入|存款|存銀行|轉存)|存入現金|存現金|現金轉銀行/;
+const XFER_CASH_RE = /存入|轉銀行|存銀行|轉入|存款|轉存/;
+const XFER_WINDOW_DAYS = 10;
+var xferTouched = false;
+function isXferBankText(e){ return XFER_BANK_RE.test(`${e.item||''} ${e.activity||''} ${e.note||''}`); }
+function xferAutoCheck(){
+  const box = document.getElementById('entryXfer');
+  if(!box) return;
+  const isBankIn = document.getElementById('entryAccount').value==='bank' && document.getElementById('entryDirection').value==='in';
+  if(!isBankIn) return;
+  if(!xferTouched){
+    box.checked = XFER_BANK_RE.test(`${document.getElementById('entryItemIn').value} ${document.getElementById('entryActivity').value} ${document.getElementById('entryNote').value}`);
+  }
+  const e = editingEntryId ? liveEntries.find(x=>x.id===editingEntryId) : null;
+  const pair = e && e.pairId ? liveEntries.find(x=>x.id===e.pairId) : null;
+  document.getElementById('entryXferHint').textContent = pair
+    ? `已連結：${pair.date} 現金支出 ${moneyPlain(pair.amount)}${pair.autoPair ? '（自動補的）' : ''}；改日期或金額會一起改，取消勾選會解除連結。`
+    : (box.checked ? '存檔時會先找前後 10 天內金額相同、還沒連結的「現金存入銀行」支出；找不到才自動補一筆。' : '');
+}
+function daysBetween(a, b){ return Math.abs((new Date(a) - new Date(b)) / 86400000); }
+function findCashCandidate(bank, exclude){
+  return liveEntries
+    .filter(e=>!(exclude && exclude.has(e.id)) && e.account==='cash' && e.direction==='out' && !e.pairId && Math.round(e.amount)===Math.round(bank.amount)
+      && daysBetween(e.date, bank.date) <= XFER_WINDOW_DAYS
+      && XFER_CASH_RE.test(`${e.item||''} ${e.activity||''} ${e.note||''} ${catLabelOf(e.category||'')}`))
+    .sort((a,b)=> daysBetween(a.date, bank.date) - daysBetween(b.date, bank.date))[0] || null;
+}
+// 建立或同步配對；回傳現金那筆的 id
+async function ensureXferPair(bankId, exclude){
+  const bank = await getEntryFromServer(bankId);
+  if(!bank || bank.deleted || bank.account!=='bank' || bank.direction!=='in') return null;
+  const now = new Date().toISOString();
+  if(bank.pairId){
+    const cash = await getEntryFromServer(bank.pairId);
+    if(cash && !cash.deleted){
+      if(cash.date!==bank.date || Math.round(cash.amount)!==Math.round(bank.amount) || !cash.transfer){
+        await saveEntryWithLog(bank.pairId, cash, Object.assign({}, cash, {
+          date: bank.date, year: bank.year, month: bank.month, amount: bank.amount, transfer: true, pairId: bankId, updatedAt: now
+        }), 'update');
+      }
+      if(!bank.transfer) await saveEntryWithLog(bankId, bank, Object.assign({}, bank, {transfer:true, updatedAt: now}), 'update');
+      return bank.pairId;
+    }
+  }
+  let cand = findCashCandidate(Object.assign({id:bankId}, bank), exclude);
+  let candBefore = cand ? await getEntryFromServer(cand.id) : null;
+  if(candBefore && (candBefore.deleted || candBefore.pairId)){ cand = null; candBefore = null; }  // 已被別筆連結（畫面還沒更新）
+  let cashId;
+  if(cand){
+    const before = candBefore;
+    await saveEntryWithLog(cand.id, before, Object.assign({}, before, {transfer:true, pairId:bankId, updatedAt: now}), 'update');
+    cashId = cand.id;
+  } else {
+    cashId = await saveEntryWithLog(null, null, {
+      date: bank.date, year: bank.year, month: bank.month, account:'cash', direction:'out', amount: bank.amount,
+      name: bank.name||'', activity:'', item:'現金存入銀行', category:'現金轉銀行',
+      note: `自動配對：銀行 ${bank.date} ${joinLabel(bank.activity, bank.item) || '現金存入'}`, envelopeNo:'', counterAcct:'',
+      transfer:true, pairId: bankId, autoPair:true, source:'xfer',
+      enteredBy: currentUser.name, createdAt: now, updatedAt: now, deleted:false,
+    }, 'create');
+  }
+  await saveEntryWithLog(bankId, bank, Object.assign({}, bank, {transfer:true, pairId:cashId, updatedAt: now}), 'update');
+  if(exclude) exclude.add(cashId);
+  return cashId;
+}
+// 取消配對：自動補的那筆標記刪除，手動記的那筆只解除連結
+async function removeXferPair(id){
+  const e = await getEntryFromServer(id);
+  if(!e || !e.pairId) return;
+  const now = new Date().toISOString();
+  const other = await getEntryFromServer(e.pairId);
+  if(other && !other.deleted){
+    const patch = other.autoPair
+      ? {deleted:true, deletedAt:now, deletedBy:currentUser.name, updatedAt:now}
+      : {transfer:false, pairId:'', updatedAt:now};
+    await saveEntryWithLog(e.pairId, other, Object.assign({}, other, patch), other.autoPair ? 'delete' : 'update');
+  }
+  await saveEntryWithLog(id, e, Object.assign({}, e, {transfer:false, pairId:'', updatedAt:now}), 'update');
+}
+// 編輯現金那一邊時，日期金額同步回銀行那一筆
+async function syncXferFromCash(cashId){
+  const cash = await getEntryFromServer(cashId);
+  if(!cash || !cash.pairId) return;
+  const bank = await getEntryFromServer(cash.pairId);
+  if(!bank || bank.deleted) return;
+  if(bank.date!==cash.date || Math.round(bank.amount)!==Math.round(cash.amount)){
+    await saveEntryWithLog(cash.pairId, bank, Object.assign({}, bank, {date:cash.date, year:cash.year, month:cash.month, amount:cash.amount, updatedAt:new Date().toISOString()}), 'update');
+  }
+}
+// 一鍵整理舊資料：還沒配對的銀行「現金存入」逐筆配對（先對上已記的現金支出，沒有才補）
+async function xferFixOld(){
+  const msg = document.getElementById('xferFixMsg');
+  const list = liveEntries.filter(e=>e.account==='bank' && e.direction==='in' && !e.pairId && isXferBankText(e))
+    .sort((a,b)=> String(a.date).localeCompare(String(b.date)));
+  if(!list.length){ msg.textContent = '沒有需要配對的銀行現金存入。'; return; }
+  const used = new Set();
+  const planUsed = new Set();
+  const plan = list.map(b=>{ const c = findCashCandidate(b, planUsed); if(c) planUsed.add(c.id); return `・${b.date} 銀行 ${moneyPlain(b.amount)} ${joinLabel(b.activity,b.item)} → ${c ? `對上已記的現金支出 ${c.date}` : '自動補一筆現金支出'}`; });
+  if(!confirm(`找到 ${list.length} 筆銀行現金存入還沒配對：\n${plan.slice(0,15).join('\n')}${plan.length>15?`\n…另 ${plan.length-15} 筆`:''}\n\n確定配對？（之後這些都算轉帳，不算收入支出）`)) return;
+  let ok = 0, bad = 0;
+  for(const b of list){
+    msg.textContent = `配對中… ${ok+bad+1}／${list.length}`;
+    try{ await ensureXferPair(b.id, used); ok++; }catch(err){ console.error(err); bad++; }
+  }
+  msg.textContent = bad ? `完成 ${ok} 筆，${bad} 筆失敗，請再按一次。` : `完成：${ok} 筆已配對。`;
+}
+
 // v1.20.16 拆成多筆明細：月底一次登記的合計，拆成一筆一筆（新增幾筆＋原本那筆標記刪除，都走 saveEntryWithLog）
 function splitRowHtml(item, amt){
   return `<div class="cat-row split-row">
@@ -2714,6 +2860,8 @@ function toggleEntryDirectionFields(){
   document.getElementById('entryItemInWrap').style.display = isIn ? '' : 'none';
   document.getElementById('entryItemOutWrap').style.display = isIn ? 'none' : '';
   document.getElementById('entryExpenseFields').style.display = (!isIn && acc==='cash') ? '' : 'none';
+  document.getElementById('entryXferWrap').style.display = (isIn && acc==='bank') ? '' : 'none';
+  xferAutoCheck();
   document.getElementById('entryName').placeholder = isIn ? '捐款人／匯款人（可從建議清單選）' : '收款人／支付對象（可從建議清單選）';
   document.getElementById('entryNameLabel').textContent = isIn ? '姓名（捐款人）' : '姓名（收款人／對象）';
 }
@@ -2734,6 +2882,9 @@ function clearEntryForm(){
   document.getElementById('cancelEditBtn').style.display = 'none';
   document.getElementById('splitEntryBtn').style.display = 'none';
   document.getElementById('splitBox').style.display = 'none';
+  xferTouched = false;
+  document.getElementById('entryXfer').checked = false;
+  document.getElementById('entryXferHint').textContent = '';
   renderBalancePreview();
 }
 
@@ -2800,14 +2951,23 @@ async function handleSubmitEntry(){
 
   msg.textContent = editingEntryId ? '更新中...' : '新增中...';
   try{
+    const wantXfer = account==='bank' && direction==='in' && document.getElementById('entryXfer').checked;
     if(editingEntryId){
-      const before = await getEntryFromServer(editingEntryId);
-      await saveEntryWithLog(editingEntryId, before, Object.assign({}, before, entry), 'update');
+      const id = editingEntryId;
+      const before = await getEntryFromServer(id);
+      await saveEntryWithLog(id, before, Object.assign({}, before, entry), 'update');
+      // v1.20.17 現金存入配對：銀行那邊勾選就建立／同步；取消勾選就解除；現金那邊改了同步回銀行
+      if(wantXfer){ msg.textContent = '配對現金那一筆…'; await ensureXferPair(id); }
+      else if(before && before.pairId){
+        if(account==='cash' && direction==='out' && before.account==='cash'){ await syncXferFromCash(id); }
+        else { await removeXferPair(id); }
+      }
     } else {
       entry.createdAt = entry.updatedAt;
       entry.deleted = false;
       const newId = await saveEntryWithLog(null, null, entry, 'create');
-      FinPair.offer(Object.assign({ id: newId }, entry)).catch(()=>{});   // v1.16.0 收入：有姓名對上的報名就跳出配對
+      if(wantXfer){ msg.textContent = '配對現金那一筆…'; await ensureXferPair(newId); }
+      else FinPair.offer(Object.assign({ id: newId }, entry)).catch(()=>{});   // v1.16.0 收入：有姓名對上的報名就跳出配對
     }
     msg.textContent = '已儲存';
     clearEntryForm();
@@ -2841,19 +3001,32 @@ function startEditEntry(id){
   }
   document.getElementById('submitEntryBtn').textContent = '更新這筆登記';
   document.getElementById('cancelEditBtn').style.display = '';
-  document.getElementById('splitEntryBtn').style.display = (e.direction==='out') ? '' : 'none';
+  document.getElementById('splitEntryBtn').style.display = (e.direction==='out' && !e.pairId) ? '' : 'none';
+  xferTouched = true;
+  document.getElementById('entryXfer').checked = !!(e.transfer && e.pairId);
+  xferAutoCheck();
   document.getElementById('splitBox').style.display = 'none';
   window.scrollTo({top: document.getElementById('entrySection').offsetTop - 10, behavior:'smooth'});
 }
 
 async function deleteEntry(id){
-  if(!confirm('確定要刪除這筆登記嗎？')) return;
+  const cur = liveEntries.find(x=>x.id===id);
+  const pair = cur && cur.pairId ? liveEntries.find(x=>x.id===cur.pairId) : null;
+  if(!confirm(pair ? `確定要刪除這筆登記嗎？\n這筆是現金存入銀行的轉帳，連結的另一筆（${pair.date} ${pair.account==='cash'?'現金支出':'銀行收入'} ${moneyPlain(pair.amount)}）會一起刪除。` : '確定要刪除這筆登記嗎？')) return;
   try{
     const before = await getEntryFromServer(id);
     const now = new Date().toISOString();
     await saveEntryWithLog(id, before, Object.assign({}, before, {
       deleted: true, deletedAt: now, deletedBy: currentUser.name, updatedAt: now
     }), 'delete');
+    if(before && before.pairId){
+      const other = await getEntryFromServer(before.pairId);
+      if(other && !other.deleted){
+        await saveEntryWithLog(before.pairId, other, Object.assign({}, other, {
+          deleted: true, deletedAt: now, deletedBy: currentUser.name, updatedAt: now
+        }), 'delete');
+      }
+    }
     // 畫面會透過 onSnapshot 即時更新
   }catch(e){
     alert('刪除失敗，請稍後再試');
@@ -4243,7 +4416,8 @@ async function saveBankshotRows(){
       enteredBy: currentUser.name, updatedAt: now, createdAt: now, deleted: false,
     };
     try{
-      await saveEntryWithLog(null, null, entry, 'create');
+      const sid = await saveEntryWithLog(null, null, entry, 'create');
+      if(entry.direction==='in' && isXferBankText(entry)){ try{ await ensureXferPair(sid); }catch(err){ console.error('現金存入配對失敗', err); } }
       r.saved = true; r.checked = false; ok++;
     }catch(e){
       console.error(e);
@@ -4875,7 +5049,8 @@ async function saveVoiceRows(){
       source: 'voice', enteredBy: currentUser.name, updatedAt: now, createdAt: now, deleted: false,
     };
     try{
-      await saveEntryWithLog(null, null, entry, 'create');
+      const vid = await saveEntryWithLog(null, null, entry, 'create');
+      if(entry.account==='bank' && entry.direction==='in' && isXferBankText(entry)){ try{ await ensureXferPair(vid); }catch(err){ console.error('現金存入配對失敗', err); } }
       r.saved = true; r.checked = false; ok++;
     }catch(e){
       console.error(e);
@@ -5442,6 +5617,9 @@ function init(){
   document.getElementById('entryAccount').addEventListener('change', ()=>{ toggleEntryDirectionFields(); renderBalancePreview(); });
   document.getElementById('entryCategory').addEventListener('change', toggleEntryCategoryCustom);
   document.getElementById('splitEntryBtn').addEventListener('click', openSplitBox);
+  document.getElementById('entryXfer').addEventListener('change', ()=>{ xferTouched = true; xferAutoCheck(); });
+  ['entryItemIn','entryActivity','entryNote'].forEach(id=>document.getElementById(id).addEventListener('input', xferAutoCheck));
+  document.getElementById('xferFixBtn').addEventListener('click', xferFixOld);
   document.getElementById('splitCancelBtn').addEventListener('click', ()=>{ document.getElementById('splitBox').style.display = 'none'; });
   document.getElementById('splitAddBtn').addEventListener('click', ()=>{ document.getElementById('splitRows').insertAdjacentHTML('beforeend', splitRowHtml('', '')); splitRefresh(); });
   document.getElementById('splitRows').addEventListener('input', splitRefresh);
