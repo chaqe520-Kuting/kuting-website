@@ -1241,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.49 ・ 2026-12-15（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.50 ・ 2026-12-15（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.50（2026-12-15）</b>：LINE 貼上「同去年」查不到去年資料時，直接顯示「沒有去年報名資料」；只寫姓名＋同去年的，不帶出任何欄位或數量，並取消勾選、不會匯入；有寫其他內容的，只保留信徒這次寫的（小朱）。<br>
       <b>v5.49（2026-12-15）</b>：「從 LINE 貼上快速匯入」寫「同去年」時，不只認報名者：貼上內容寫到的每個姓名（報名者、陽世者、已逝先人、地基主戶長…）都拿去比對這場匯入的去年 Excel，對到的每一筆都帶出來，並寫出認出誰、在哪一欄；貼上內容寫的報名者去年也是報名者時，帶出的每一筆報名者都用這位。只用這場自己匯入的去年資料（小朱）。版本紀錄只顯示最近 10 個版本（小朱）。<br>
       <b>v5.48（2026-12-06）</b>：已收款但沒有財務對應的報名（例：先在報名管理直接標已收款，或一次付好幾筆），可以在「📊 對帳總表」最下面「🔗 補上財務對應」依姓名選一筆還沒對應的財務收入補上，金額相同的會自動先選好；收款狀態不變，會記在對照紀錄（小朱）。<br>
       <b>v5.47（2026-11-30）</b>：怎麼知道 LINE 有沒有傳到（小朱）：用「💾 存成圖片檔／📋 複製圖片／分享到 LINE」自己傳的，那筆也會顯示「✓ 已傳報名」或「✓ 已傳收款」（滑過按鈕看時間與方式：小幫手私訊給哪個 LINE／圖片）；後台新增「📨 LINE 傳送紀錄」（預設收合），每次小幫手私訊不論成功或失敗都記一筆並寫失敗原因（要小幫手 v1.89），圖片自己傳的也記一筆，紀錄只增不改。LINE 只告訴我們「已收下」，不會告訴我們對方是否已讀。<br>
@@ -1252,7 +1253,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.43（2026-11-23）</b>：報名頁勾「同去年」不再顯示去年有沒有報、幾筆、多少錢（打別人姓名也看得到），改成送出後由志工核對回覆；要看詳細用 LINE 小幫手專屬連結（小朱）。<br>
       <b>v5.42（2026-11-23）</b>：LINE 小幫手認得是本人後，私訊的專屬報名連結（6 小時有效）打開報名頁，會列出去年每一筆詳細內容，可一鍵帶入報名表再自己修改（小朱；需小幫手 v1.84）。<br>
       <b>v5.41（2026-11-23）</b>：報名頁勾「內容和去年一樣」後多一顆「💬 用 LINE 小幫手看去年詳細內容」，點了開 LINE 小幫手並帶好「姓名 同去年」；網頁仍只顯示份數和金額（小朱）。<br>
-      <b>v5.40（2026-11-23）</b>：手機報名修正：選好位別後，游標在「備註」或「地址」時，點別的格子（姓名、地址、陽上人）游標會被拉回空白的格子，改好了，點哪格就到哪格（小朱錄影）。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -3796,7 +3796,18 @@ function applySameAsLast(b, ev){
   if(!found.length && nm) found = refCache[ev.id].filter(r=>statName(r)===nm || refNameParts(r).includes(nm)).map(r=>({r, by:[{n:nm, k:'reporter', label:'報名者'}]}));
   if(!found.length){
     if(!b.sameLastOf && !String(b.mapped.fields.reporter||'').trim() && name) b.mapped.fields.reporter = name;
-    b.sameLast = {ok:false, msg: name ? `🔁 同去年：去年 Excel「${ev.sameRef.file||''}」裡找不到貼上內容寫的姓名（${name}），請照信徒說的內容手動填` : '🔁 同去年：沒看出姓名，請照信徒說的內容手動填'};
+    if(!name){ b.sameLast = {ok:false, msg:'🔁 同去年：沒看出姓名，請照信徒說的內容手動填'}; b.uncertain = true; return b; }
+    /* v5.50（小朱 12-15）：查不到就直接說「沒有去年報名資料」，不要帶出任何資料：
+       只寫「姓名＋同去年」的短訊息 → 清空解析出來的欄位與數量（只留報名者），並取消勾選，不會匯入空白報名；
+       訊息裡還有信徒這次自己寫的內容 → 保留那些內容，請志工核對。 */
+    const shortNo = text.replace(SAME_LAST_RE,'').replace(/[\s，,。:：、]/g,'').length <= 24;
+    if(shortNo){
+      const rep = String(b.mapped.fields.reporter||'').trim() || name;
+      b.mapped = {fields: rep ? {reporter: rep} : {}, fees:{}, unmapped:[]};
+      b.fee = {}; b.guessed = {};
+      b.include = false;
+    }
+    b.sameLast = {ok:false, msg:`🔁 沒有去年報名資料：這場匯入的去年 Excel「${ev.sameRef.file||''}」裡找不到「${name}」` + (shortNo ? '，沒有帶出任何資料，已取消勾選（不會匯入）' : '；下面只放信徒這次自己寫的內容，請核對')};
     b.uncertain = true;
     return b;
   }
