@@ -1241,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.51 ・ 2026-12-15（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.52 ・ 2026-12-15（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.52（2026-12-15）</b>：報名成功通知照勾選產生（小朱）：在報名清單左邊勾好幾筆，按其中一筆的「LINE 報名成功」或上方「📨 所選報名成功通知」，卡片就包含勾選的全部報名；沒勾選時照舊帶同一位報名者的報名，報名者寫兩個人（例「林嘉鴻、林佳緯」）其中一位相同也會一起帶。<br>
       <b>v5.51（2026-12-15）</b>：同類合併：報名者寫兩個人的（例「林嘉鴻、林佳緯」），只要其中一位姓名相同，就當同一位報名者合併在一起，合併後報名者兩個人都留（小朱）。報名頁送出、LINE 帶入確認、同去年展開、後台「🧩 同類合併」都適用。<br>
       <b>v5.50（2026-12-15）</b>：LINE 貼上「同去年」查不到去年資料時，直接顯示「沒有去年報名資料」；只寫姓名＋同去年的，不帶出任何欄位或數量，並取消勾選、不會匯入；有寫其他內容的，只保留信徒這次寫的（小朱）。<br>
       <b>v5.49（2026-12-15）</b>：「從 LINE 貼上快速匯入」寫「同去年」時，不只認報名者：貼上內容寫到的每個姓名（報名者、陽世者、已逝先人、地基主戶長…）都拿去比對這場匯入的去年 Excel，對到的每一筆都帶出來，並寫出認出誰、在哪一欄；貼上內容寫的報名者去年也是報名者時，帶出的每一筆報名者都用這位。只用這場自己匯入的去年資料（小朱）。版本紀錄只顯示最近 10 個版本（小朱）。<br>
@@ -1252,7 +1253,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.45（2026-11-24）</b>：加快報名網站開啟速度（小朱）：Excel 工具改成要匯出／匯入時才載入（原本一開頁就下載約 900KB）；海報圖片同時讀取；後台「平台設定」管理者多一個「🚀 整理圖片，加快開啟」，把舊場次還夾在場次清單裡的海報原圖搬出去、標頭小圖示縮小（先自動下載備份，開網頁本身只讀不寫）；之後上傳的標頭圖示自動縮成小圖。<br>
       <b>v5.44（2026-11-24）</b>：統計頁「各場法會報名筆數與金額」可以勾選要比較的場次，也可以加入信徒查詢的往年場次（小朱）。<br>
       <b>v5.43（2026-11-23）</b>：報名頁勾「同去年」不再顯示去年有沒有報、幾筆、多少錢（打別人姓名也看得到），改成送出後由志工核對回覆；要看詳細用 LINE 小幫手專屬連結（小朱）。<br>
-      <b>v5.42（2026-11-23）</b>：LINE 小幫手認得是本人後，私訊的專屬報名連結（6 小時有效）打開報名頁，會列出去年每一筆詳細內容，可一鍵帶入報名表再自己修改（小朱；需小幫手 v1.84）。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -4165,7 +4165,8 @@ function fahuiNoticeCard(ev, regs, kind, nameOverride){
 function regReporterKey(r){ return String((r.f||{}).reporter||'').replace(/\s+/g,''); }
 function sameReporterRegs(r, kind){
   const k = regReporterKey(r);
-  const all = (regsCache[adminSelectedEvent]||[]).filter(x=>k ? regReporterKey(x)===k : x.id===r.id);
+  // v5.52：報名者寫兩個人（例「林嘉鴻、林佳緯」），其中一位相同也算同一位
+  const all = (regsCache[adminSelectedEvent]||[]).filter(x=>k ? (regReporterKey(x)===k || mergeRepSame((x.f||{}).reporter, (r.f||{}).reporter)) : x.id===r.id);
   return kind==='paid' ? all.filter(x=>x.paid) : all;
 }
 function showResultModal(html){
@@ -4510,6 +4511,10 @@ async function fahuiLinePush(regId, kind, extraRegs, nameOverride){
   const r0 = (regsCache[adminSelectedEvent]||[]).find(x=>x.id===regId);
   if(!ev || !r0) return false;
   let regs = sameReporterRegs(r0, kind);
+  // v5.52（小朱）：報名清單有勾選、而且勾了這一筆 → 照勾選的報名產生卡片（不再只抓同一位報名者）
+  if(selectedRegIds.has(regId) && selectedRegIds.size>1){
+    regs = (regsCache[adminSelectedEvent]||[]).filter(x=>selectedRegIds.has(x.id) && (kind!=='paid' || x.paid));
+  }
   // v5.06：彙整通知「產生圖片」帶進同戶家人的報名，合成一張
   (extraRegs||[]).forEach(x=>{ if(!regs.some(y=>y.id===x.id)) regs.push(x); });
   if(!regs.length){ await showResultModal('這位還沒有已收款的報名，沒有收款確認可以傳。'); return false; }
@@ -6452,6 +6457,7 @@ function renderRegTable(ev){
     <button class="btn btn-primary btn-sm" id="showSelectedBtn">顯示所選報名資料（<span id="selectedCount">${selectedRegIds.size}</span> 筆）</button>
     <button class="btn btn-ghost btn-sm" id="markPaidBtn">標記已收款（<span id="selectedCountPaid">${selectedRegIds.size}</span> 筆）</button>
     <button class="btn btn-ghost btn-sm" id="markUnpaidBtn">標記未收款</button>
+    <button class="btn btn-ghost btn-sm" id="selDoneNoticeBtn" title="把勾選的報名合成一張報名成功通知（小幫手私訊或產生圖片）">📨 所選報名成功通知</button>
     <button class="btn btn-danger btn-sm" id="deleteSelectedBtn">刪除已選（<span id="selectedCountDel">${selectedRegIds.size}</span> 筆）</button>
     <button class="btn btn-ghost btn-sm" id="clearSelectionBtn">清除已選</button>
     <button class="btn btn-ghost btn-sm" id="finMatchBtn" title="把財務記帳的現金、銀行收入和這場的未收款報名對照，確認後一鍵標已收款">💵 對照財務收入</button>
@@ -7963,6 +7969,12 @@ function bindEvents(){
       else selectedRegIds.delete(cb.dataset.id);
     });
     updateSelectedCount();
+  };
+  const selDoneNoticeBtn = document.getElementById('selDoneNoticeBtn');   // v5.52
+  if(selDoneNoticeBtn) selDoneNoticeBtn.onclick = async ()=>{
+    const ids = (regsCache[adminSelectedEvent]||[]).filter(x=>selectedRegIds.has(x.id)).map(x=>x.id);
+    if(!ids.length){ showToast('請先在清單左邊勾選要合成一張的報名', 3500); return; }
+    await fahuiLinePush(ids[0], '');
   };
   const showSelectedBtn = document.getElementById('showSelectedBtn');
   if(showSelectedBtn) showSelectedBtn.onclick = ()=>{
