@@ -1850,7 +1850,7 @@ window.KutingFinMatch = function(opts){
       if(lk.length) return lunarKeys(hay).some(function(k){ return lk.indexOf(k) >= 0; });
       return words.some(function(w){
         if(w.length <= 3) return hay.indexOf(w) >= 0;
-        for(var i = 0; i + 3 <= w.length; i++) if(hay.indexOf(w.substr(i, 3)) >= 0) return true;
+        for(var i = 0; i + 2 <= w.length; i++) if(hay.indexOf(w.substr(i, 2)) >= 0) return true;   // v5.53／v213：4 字以上的詞，連續 2 字對上就算（例「梁皇寶懺」對「歲末梁皇法會」）
         return false;
       });
     } };
@@ -2544,7 +2544,7 @@ window.KutingFinMatch = function(opts){
 
   // Bump these whenever this page is republished with a change, same convention
   // as the 法會報名平台: shows信眾／志工 at a glance whether they're on the latest copy.
-  var APP_VERSION = "v212";
+  var APP_VERSION = "v213";
   var APP_UPDATED = "2026-12-15";
 
   // 版本紀錄（見頁尾「版本紀錄」按鈕）——仿照財務儀表板的呈現方式，每個版本
@@ -2556,6 +2556,9 @@ window.KutingFinMatch = function(opts){
   // 的日期欄位留空，只呈現版本號與改動內容。
   // 只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15）；更早的紀錄看 GitHub 修改歷史
   var CHANGELOG = [
+    { version: "v213", date: "2026-12-15", changes: [
+      "對照財務收入「只列紅包袋活動名稱對應本場次的收入」：場次名稱裡 4 個字以上的詞，財務活動寫到其中連續 2 個字也算對上（例：場次「歲末孝親報恩 梁皇寶懺」，財務寫「115年歲末梁皇法會」原本不會列出，現在會）（小朱）。"
+    ] },
     { version: "v212", date: "2026-12-15", changes: [
       "版本紀錄只顯示最近 10 個版本（小朱），更早的紀錄保存在 GitHub 修改歷史；網頁也因此變小、開得比較快。"
     ] },
@@ -2587,9 +2590,6 @@ window.KutingFinMatch = function(opts){
     ] },
     { version: "v204", date: "2026-11-22", changes: [
       "全站防連按（小朱）：任何按鈕按下後開始存到雲端或傳 LINE，這顆按鈕就鎖住（變淡 ⏳）直到完成，網路慢時連按不會重複報名或重複傳；和法會報名用同一份程式碼"
-    ] },
-    { version: "v203", date: "2026-11-22", changes: [
-      "「🔗 報名網址／QR」的「QR 存成圖片」iPhone 按了沒反應（小朱實測）：改成按下跳出分享，選「儲存影像」存到照片；也可以直接長按 QR 圖案存"
     ] },
   ];
   function renderChangelog(){

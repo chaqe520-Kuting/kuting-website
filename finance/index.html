@@ -1089,9 +1089,12 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.17';
-const APP_DATE = '2026-12-11';
+const APP_VERSION = 'v1.20.18';
+const APP_DATE = '2026-12-15';
 const CHANGELOG = [
+  { version:'v1.20.18', date:'2026-12-15', items:[
+    '這筆收入對應哪一筆報名：活動寫到場次名稱裡連續 2 個字也算同一場（例：活動「115年歲末梁皇法會」對到「歲末孝親報恩 梁皇寶懺 法會」）（小朱）'
+  ]},
   { version:'v1.20.17', date:'2026-12-11', items:[
     '現金存入銀行自動配對：登記銀行收入「現金存入／現金轉入」（手動、銀行截圖、語音都算）時，自動補一筆同日同額的現金支出（分類：現金轉銀行），兩筆互相連結；前後 10 天內已經有出納記的現金存入支出就直接對上，不會重複記',
     '這兩筆算轉帳：只讓現金減少、銀行增加，不算進總收入、總支出和支出分類圓餅圖；月份明細備註會寫「現金存入銀行 ○○（轉帳）」',
@@ -3521,7 +3524,7 @@ const FinPair = (function(){
     const words = String(title || '').replace(LUNAR_RE, ' ').replace(GENERIC, ' ').split(/[\s\-－—…．.、，,（）()／/]+/).filter(w=>w.length >= 2);
     return words.some(w=>{
       if(w.length <= 3) return hay.indexOf(w) >= 0;
-      for(let i = 0; i + 3 <= w.length; i++) if(hay.indexOf(w.substr(i, 3)) >= 0) return true;
+      for(let i = 0; i + 2 <= w.length; i++) if(hay.indexOf(w.substr(i, 2)) >= 0) return true;   // v1.20.18：4 字以上的詞連續 2 字對上就算（例「梁皇寶懺」對「歲末梁皇法會」）
       return false;
     });
   }
@@ -3756,7 +3759,7 @@ const FinPair = (function(){
     const hay = [e.activity, e.item, e.note].join(' ');
     const words = String(title || '').replace(LUNAR_RE, ' ').replace(GENERIC, ' ').replace(REL_GENERIC, ' ')
       .split(/[\s\-－—…．.、，,（）()／/]+/).filter(w=>w.length >= 3);
-    return words.some(w=>{ for(let i = 0; i + 3 <= w.length; i++) if(hay.indexOf(w.substr(i, 3)) >= 0) return true; return false; });
+    return words.some(w=>{ if(w.length <= 3) return hay.indexOf(w) >= 0; for(let i = 0; i + 2 <= w.length; i++) if(hay.indexOf(w.substr(i, 2)) >= 0) return true; return false; });   // v1.20.18
   }
   // 報名品項名稱（例如祖先、倒房、大壽金）出現在財務的項目裡也算
   let itCacheSrc = null, itCache = [];
