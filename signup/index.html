@@ -1241,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期 -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.48 ・ 2026-12-06（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.49 ・ 2026-12-15（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.49（2026-12-15）</b>：「從 LINE 貼上快速匯入」寫「同去年」時，不只認報名者：貼上內容寫到的每個姓名（報名者、陽世者、已逝先人、地基主戶長…）都拿去比對這場匯入的去年 Excel，對到的每一筆都帶出來，並寫出認出誰、在哪一欄；貼上內容寫的報名者去年也是報名者時，帶出的每一筆報名者都用這位。只用這場自己匯入的去年資料（小朱）。<br>
       <b>v5.48（2026-12-06）</b>：已收款但沒有財務對應的報名（例：先在報名管理直接標已收款，或一次付好幾筆），可以在「📊 對帳總表」最下面「🔗 補上財務對應」依姓名選一筆還沒對應的財務收入補上，金額相同的會自動先選好；收款狀態不變，會記在對照紀錄（小朱）。<br>
       <b>v5.47（2026-11-30）</b>：怎麼知道 LINE 有沒有傳到（小朱）：用「💾 存成圖片檔／📋 複製圖片／分享到 LINE」自己傳的，那筆也會顯示「✓ 已傳報名」或「✓ 已傳收款」（滑過按鈕看時間與方式：小幫手私訊給哪個 LINE／圖片）；後台新增「📨 LINE 傳送紀錄」（預設收合），每次小幫手私訊不論成功或失敗都記一筆並寫失敗原因（要小幫手 v1.89），圖片自己傳的也記一筆，紀錄只增不改。LINE 只告訴我們「已收下」，不會告訴我們對方是否已讀。<br>
       <b>v5.46（2026-11-24）</b>：防止網站再變慢（小朱：之前就發生過）：之後任何一次儲存場次清單，都會自動把夾在清單裡的海報圖片搬成獨立一份；儲存標頭時大圖示自動縮小。「🚀 整理圖片」的備份改存雲端，iPhone／LINE 裡按也不會被下載畫面打斷。<br>
@@ -4280,29 +4281,62 @@ function sameLastPreload(){
     render();
   }).catch(e=>{ sameLastLoading = false; console.error('sameLast preload', e); });
 }
+/* v5.49（小朱 2026-12-15）：LINE 貼上「同去年」不只認報名者：貼上文字裡寫到的每個姓名
+   （報名者、陽世者、已逝先人、地基主戶長…任何姓名欄）都拿去比對這場匯入的去年 Excel，有對到的每一筆都帶出來，並寫出認出誰、在哪一欄。
+   只看這場自己匯入的去年資料（不跨場次、不跨平台）；「王氏祖先」「地基主」這類大家都會寫的字不拿來比對。 */
+const REF_GENERIC_NAME_RE = /祖先|歷代|地基主|公媽|宗親|眾生|冤親|嬰靈|無緣|同去年|一樣/;
+function refNameFieldKeys(ev){
+  const ks = (ev.fields||[]).filter(f=>!isAddrField(f) && !/電話|手機|備註|說明|生日|日期|時間|金額|信箱|email|line/i.test(String(f.label||'')+' '+String(f.k||''))).map(f=>f.k);
+  return ['reporter', ...ks.filter(k=>k!=='reporter')];
+}
+function refSplitNames(v){
+  return String(v||'').replace(/[（(][^）)]{0,10}[）)]/g,' ').split(/[、,，\/&＆;；\s]+/)
+    .map(x=>x.replace(/[^一-鿿]/g,'')).filter(x=>x.length>=2 && x.length<=4 && !REF_GENERIC_NAME_RE.test(x));
+}
+function sameLastRefHits(text, ev, rows){
+  const t = String(text||'').replace(/\s+/g,'');
+  const keys = refNameFieldKeys(ev);
+  const lbl = k=> k==='reporter' ? '報名者' : String((((ev.fields||[]).find(f=>f.k===k))||{}).label||k).replace(/\s*[（(].*$/,'').trim();
+  const hits = [];
+  (rows||[]).forEach((r, i)=>{
+    const by = [];
+    keys.forEach(k=>refSplitNames((r.f||{})[k]).forEach(n=>{ if(t.includes(n) && !by.some(x=>x.n===n)) by.push({n, k, label: lbl(k)}); }));
+    if(by.length) hits.push({r, by, rep: by.some(x=>x.k==='reporter') ? 1 : 0, i});
+  });
+  hits.sort((a,b)=>(b.rep-a.rep) || (a.i-b.i));   // 報名者對到的排前面，其餘照去年 Excel 順序
+  return hits;
+}
 function applySameAsLast(b, ev){
   const text = sameLastText(b);
   if(!SAME_LAST_RE.test(text) || !ev) return b;
-  const name = sameLastName(text, ev);
-  if(!b.sameLastOf && !String(b.mapped.fields.reporter||'').trim() && name) b.mapped.fields.reporter = name;
-  if(!name){ b.sameLast = {ok:false, msg:'🔁 同去年：沒看出姓名，請照信徒說的內容手動填'}; b.uncertain = true; return b; }
+  let name = sameLastName(text, ev);
+  const typedRep = String(b.mapped.fields.reporter||'').replace(/\s+/g,'');
   if(!ev.sameRef){
     b.sameLast = {ok:false, msg:`🔁 同去年：「${ev.name}」還沒匯入去年 Excel，請先到「法會場次管理」選這場按「📥 匯入去年 Excel」，再按一次帶入解析`};
     b.uncertain = true;
     return b;
   }
   if(!refCache[ev.id]){ b.sameLast = {ok:false, wait:true, msg:`🔁 同去年：正在讀取「${ev.sameRef.file||'去年 Excel'}」…`}; return b; }
-  // v4.51：報名者一格寫兩個人（例「林嘉鴻、林佳緯」），打其中一位也找得到
+  // v4.51：報名者一格寫兩個人（例「林嘉鴻、林佳緯」），打其中一位也找得到；v5.49：任何姓名欄的姓名都比對
   const nm = name.replace(/\s+/g,'');
-  const hits = refCache[ev.id].filter(r=>statName(r)===nm || refNameParts(r).includes(nm));
-  if(!hits.length){
-    b.sameLast = {ok:false, msg:`🔁 同去年：去年 Excel「${ev.sameRef.file||''}」裡沒有「${name}」，請照信徒說的內容手動填`};
+  let found = sameLastRefHits(text, ev, refCache[ev.id]);
+  if(!found.length && nm) found = refCache[ev.id].filter(r=>statName(r)===nm || refNameParts(r).includes(nm)).map(r=>({r, by:[{n:nm, k:'reporter', label:'報名者'}]}));
+  if(!found.length){
+    if(!b.sameLastOf && !String(b.mapped.fields.reporter||'').trim() && name) b.mapped.fields.reporter = name;
+    b.sameLast = {ok:false, msg: name ? `🔁 同去年：去年 Excel「${ev.sameRef.file||''}」裡找不到貼上內容寫的姓名（${name}），請照信徒說的內容手動填` : '🔁 同去年：沒看出姓名，請照信徒說的內容手動填'};
     b.uncertain = true;
     return b;
   }
+  const allNames = [];
+  found.forEach(x=>x.by.forEach(y=>{ if(!allNames.includes(y.n)) allNames.push(y.n); }));
+  const hits = found.map(x=>x.r);
   const idx = b.sameLastIdx || 0;
   const h = hits[idx];
   if(!h) return b;
+  const hb = found[idx].by;
+  if(!hb.some(y=>y.k==='reporter')) name = String((h.f||{}).reporter||'').trim() || hb[0].n;
+  else name = hb.find(y=>y.k==='reporter').n;
+  if(!b.sameLastOf && !String(b.mapped.fields.reporter||'').trim() && name) b.mapped.fields.reporter = name;
   if(!b.sameLastOf) b._extraCount = hits.length - 1;
   // 只寫「姓名＋同去年」的短訊息整筆照去年；訊息裡還有其他內容時只補空白的欄位、沒填的數量
   const shortMsg = text.replace(SAME_LAST_RE,'').replace(/[\s，,。:：、]/g,'').length <= 24;
@@ -4310,6 +4344,8 @@ function applySameAsLast(b, ev){
   (ev.fields||[]).forEach(f=>{ const v = (h.f||{})[f.k]; if(v!==undefined && v!==null && String(v).trim()) fields[f.k] = String(v); });
   (ev.fees||[]).forEach(fl=>{ const q = Number((h.fee||{})[fl.k])||0; if(q) fee[fl.k] = q; });
   if(!fields.reporter) fields.reporter = name;
+  // v5.49：貼上內容寫的報名者去年也是報名者 → 認出的每一筆（含幫家人、地基主報的）報名者都用這位
+  if(typedRep && found.some(x=>x.by.some(y=>y.k==='reporter' && y.n===typedRep))) fields.reporter = typedRep;
   // v4.87：信徒在 LINE 只改了一部分 → 這一筆照改
   const edits = sameLastEdits(b).filter(e=>e.n===idx+1);
   const lbl = s=>String(s||'').replace(/\s+/g,'');
@@ -4336,7 +4372,7 @@ function applySameAsLast(b, ev){
     Object.keys(fee).forEach(k=>{ if(!b.fee[k]) b.fee[k] = fee[k]; });
   }
   const where = `「${ev.sameRef.file||'去年 Excel'}」${h.sheet?'（'+h.sheet+(h.row?' 第 '+h.row+' 列':'')+'）':''}`;
-  b.sameLast = {ok:true, msg:`🔁 同去年${hits.length>1?` 第 ${idx+1}／${hits.length} 筆`:''}：已照${where}「${name}」的報名${(shortMsg||b.sameLastOf)?'帶入欄位與數量':'補上空白的欄位與數量'}，請核對（地址、陽上人有變動要改）`};
+  b.sameLast = {ok:true, msg:`🔁 同去年${hits.length>1?` 第 ${idx+1}／${hits.length} 筆`:''}：認出 ${hb.map(y=>y.n+'（'+y.label+'）').join('、')}，已照${where}「${name}」的報名${(shortMsg||b.sameLastOf)?'帶入欄位與數量':'補上空白的欄位與數量'}，請核對（地址、陽上人有變動要改）${(!b.sameLastOf && allNames.length>1)?`；貼上內容共認出 ${allNames.length} 個去年姓名：${allNames.join('、')}`:''}`};
   if(editDone.length) b.sameLast.msg += `；✏️ 信徒在 LINE 改了：${editDone.join('、')}（已照改）`;
   if(editMiss.length){ b.sameLast.msg += `；⚠️ 對不到欄位的修改，請手動改：${editMiss.join('；')}`; b.uncertain = true; }
   if(dropped){ b.include = false; b.sameLast.msg = `🔁 同去年 第 ${idx+1} 筆：信徒在 LINE 說這筆不要，已取消勾選（不會匯入）`; }
