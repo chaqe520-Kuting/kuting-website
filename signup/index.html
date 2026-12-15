@@ -1241,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.50 ・ 2026-12-15（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.51 ・ 2026-12-15（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.51（2026-12-15）</b>：同類合併：報名者寫兩個人的（例「林嘉鴻、林佳緯」），只要其中一位姓名相同，就當同一位報名者合併在一起，合併後報名者兩個人都留（小朱）。報名頁送出、LINE 帶入確認、同去年展開、後台「🧩 同類合併」都適用。<br>
       <b>v5.50（2026-12-15）</b>：LINE 貼上「同去年」查不到去年資料時，直接顯示「沒有去年報名資料」；只寫姓名＋同去年的，不帶出任何欄位或數量，並取消勾選、不會匯入；有寫其他內容的，只保留信徒這次寫的（小朱）。<br>
       <b>v5.49（2026-12-15）</b>：「從 LINE 貼上快速匯入」寫「同去年」時，不只認報名者：貼上內容寫到的每個姓名（報名者、陽世者、已逝先人、地基主戶長…）都拿去比對這場匯入的去年 Excel，對到的每一筆都帶出來，並寫出認出誰、在哪一欄；貼上內容寫的報名者去年也是報名者時，帶出的每一筆報名者都用這位。只用這場自己匯入的去年資料（小朱）。版本紀錄只顯示最近 10 個版本（小朱）。<br>
       <b>v5.48（2026-12-06）</b>：已收款但沒有財務對應的報名（例：先在報名管理直接標已收款，或一次付好幾筆），可以在「📊 對帳總表」最下面「🔗 補上財務對應」依姓名選一筆還沒對應的財務收入補上，金額相同的會自動先選好；收款狀態不變，會記在對照紀錄（小朱）。<br>
@@ -1252,7 +1253,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.44（2026-11-24）</b>：統計頁「各場法會報名筆數與金額」可以勾選要比較的場次，也可以加入信徒查詢的往年場次（小朱）。<br>
       <b>v5.43（2026-11-23）</b>：報名頁勾「同去年」不再顯示去年有沒有報、幾筆、多少錢（打別人姓名也看得到），改成送出後由志工核對回覆；要看詳細用 LINE 小幫手專屬連結（小朱）。<br>
       <b>v5.42（2026-11-23）</b>：LINE 小幫手認得是本人後，私訊的專屬報名連結（6 小時有效）打開報名頁，會列出去年每一筆詳細內容，可一鍵帶入報名表再自己修改（小朱；需小幫手 v1.84）。<br>
-      <b>v5.41（2026-11-23）</b>：報名頁勾「內容和去年一樣」後多一顆「💬 用 LINE 小幫手看去年詳細內容」，點了開 LINE 小幫手並帶好「姓名 同去年」；網頁仍只顯示份數和金額（小朱）。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -3687,16 +3687,27 @@ function mergeKey(ev, r){
   const f = r.f||{}, norm = v=>String(v||'').replace(/\s+/g,'');
   const feeKeys = (ev.fees||[]).filter(fl=>Number((r.fee||{})[fl.k])).map(fl=>fl.k);
   if(!feeKeys.length) return null;
-  const same = (ev.fields||[]).filter(fl=>fl.k!=='note' && !mergeNameField(fl)).map(fl=>fl.k+'='+norm(f[fl.k]));
+  // v5.51：報名者不放進比對鍵，另外比「有沒有同一個人」（報名者寫兩個人，例「林嘉鴻、林佳緯」，其中一位相同就算同一位）
+  const same = (ev.fields||[]).filter(fl=>fl.k!=='note' && fl.k!=='reporter' && !mergeNameField(fl)).map(fl=>fl.k+'='+norm(f[fl.k]));
   return [r.test?'T':'', feeKeys.join(','), ...same].join('|');
+}
+function mergeRepParts(v){ return String(v||'').split(/[、,，\/&＆;；\s]+/).map(x=>x.replace(/[（(][^）)]*[）)]/g,'').trim()).filter(Boolean); }
+function mergeRepSame(a, b){
+  const pa = mergeRepParts(a), pb = mergeRepParts(b);
+  if(!pa.length || !pb.length) return !pa.length && !pb.length;
+  return pa.some(x=>pb.includes(x));
 }
 function mergeSameKindRegs(ev, recs){
   const out = [], byKey = {};
   let merged = 0;
   (recs||[]).forEach(r=>{
     const k = mergeKey(ev, r);
-    if(!k || !byKey[k]){ const c = k ? {...r, f:{...(r.f||{})}, fee:{...(r.fee||{})}} : r; if(k) byKey[k] = c; out.push(c); if(k) c._mergedIds = [r.id]; return; }
-    const t = byKey[k];
+    const t = k ? (byKey[k]||[]).find(c=>mergeRepSame(c.f.reporter, (r.f||{}).reporter)) : null;
+    if(!t){ const c = k ? {...r, f:{...(r.f||{})}, fee:{...(r.fee||{})}} : r; if(k){ (byKey[k] = byKey[k]||[]).push(c); c._mergedIds = [r.id]; } out.push(c); return; }
+    // 報名者：兩邊的人都留（例「林嘉鴻」＋「林嘉鴻、林佳緯」→「林嘉鴻、林佳緯」）
+    const reps = mergeRepParts(t.f.reporter);
+    mergeRepParts((r.f||{}).reporter).forEach(x=>{ if(!reps.includes(x)) reps.push(x); });
+    if(reps.length) t.f.reporter = reps.join('、');
     (ev.fields||[]).forEach(fl=>{
       const a = String(t.f[fl.k]||'').trim(), b = String((r.f||{})[fl.k]||'').trim();
       if(!b) return;
@@ -3720,7 +3731,7 @@ async function mergeSameKindAdmin(ev){
   const regs = regsCache[ev.id]||[];
   const {list, merged} = mergeSameKindRegs(ev, regs);
   const groups = list.filter(r=>r._mergedIds);
-  if(!merged){ showToast('沒有可以合併的報名（要同一位報名者、同類別、同位別、地址陽上人一樣，而且未收款、未確認）', 5000); return; }
+  if(!merged){ showToast('沒有可以合併的報名（要同一位報名者〔寫兩個人時其中一位相同就算〕、同類別、同位別、地址陽上人一樣，而且未收款、未確認）', 5000); return; }
   const rows = groups.map(g=>`<li><b>${escHtml(g.f.reporter||'')}</b>：${g._mergedIds.length} 筆 → 1 筆（${escHtml(regSummaryText(ev, g))}）</li>`).join('');
   if(!(await showConfirm(`可以合併 <b>${groups.length} 組、共 ${merged + groups.length} 筆 → ${groups.length} 筆</b>：<ul style="max-height:40vh;overflow:auto;margin:8px 0;padding-left:20px;font-size:13.5px;line-height:1.7;">${rows}</ul>按確定會先下載備份檔，再合併（每組保留第一筆、其他刪掉）。`))) return;
   try{
