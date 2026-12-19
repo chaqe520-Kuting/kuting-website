@@ -1241,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.54 ・ 2026-12-19（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.55 ・ 2026-12-19（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.55（2026-12-19）</b>：手機傳 LINE 出現「網路連不到小幫手（no url）」修正（小朱）：原因是小幫手網址只存在當初貼過網址的那台電腦；現在登入後台會自動從雲端讀取小幫手網址（要小幫手 v1.96），手機、新電腦都不用再貼。<br>
       <b>v5.54（2026-12-19）</b>：報名成功／收款確認「傳給哪個 LINE」搜尋英文不分大小寫，打「nina」也找得到「莊芯葇 Nina」（小朱：電腦找得到、手機打小寫找不到）；好友名單讀不到時寫出原因。<br>
       <b>v5.53（2026-12-15）</b>：對照財務收入「只列紅包袋活動名稱對應本場次的收入」：場次名稱裡 4 個字以上的詞，財務活動寫到其中連續 2 個字也算對上（例：場次「歲末孝親報恩 梁皇寶懺」，財務寫「115年歲末梁皇法會」原本不會列出，現在會）（小朱）。<br>
       <b>v5.52（2026-12-15）</b>：報名成功通知照勾選產生（小朱）：在報名清單左邊勾好幾筆，按其中一筆的「LINE 報名成功」或上方「📨 所選報名成功通知」，卡片就包含勾選的全部報名；沒勾選時照舊帶同一位報名者的報名，報名者寫兩個人（例「林嘉鴻、林佳緯」）其中一位相同也會一起帶。<br>
@@ -1252,7 +1253,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.48（2026-12-06）</b>：已收款但沒有財務對應的報名（例：先在報名管理直接標已收款，或一次付好幾筆），可以在「📊 對帳總表」最下面「🔗 補上財務對應」依姓名選一筆還沒對應的財務收入補上，金額相同的會自動先選好；收款狀態不變，會記在對照紀錄（小朱）。<br>
       <b>v5.47（2026-11-30）</b>：怎麼知道 LINE 有沒有傳到（小朱）：用「💾 存成圖片檔／📋 複製圖片／分享到 LINE」自己傳的，那筆也會顯示「✓ 已傳報名」或「✓ 已傳收款」（滑過按鈕看時間與方式：小幫手私訊給哪個 LINE／圖片）；後台新增「📨 LINE 傳送紀錄」（預設收合），每次小幫手私訊不論成功或失敗都記一筆並寫失敗原因（要小幫手 v1.89），圖片自己傳的也記一筆，紀錄只增不改。LINE 只告訴我們「已收下」，不會告訴我們對方是否已讀。<br>
       <b>v5.46（2026-11-24）</b>：防止網站再變慢（小朱：之前就發生過）：之後任何一次儲存場次清單，都會自動把夾在清單裡的海報圖片搬成獨立一份；儲存標頭時大圖示自動縮小。「🚀 整理圖片」的備份改存雲端，iPhone／LINE 裡按也不會被下載畫面打斷。<br>
-      <b>v5.45（2026-11-24）</b>：加快報名網站開啟速度（小朱）：Excel 工具改成要匯出／匯入時才載入（原本一開頁就下載約 900KB）；海報圖片同時讀取；後台「平台設定」管理者多一個「🚀 整理圖片，加快開啟」，把舊場次還夾在場次清單裡的海報原圖搬出去、標頭小圖示縮小（先自動下載備份，開網頁本身只讀不寫）；之後上傳的標頭圖示自動縮成小圖。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -4343,7 +4343,7 @@ async function pickRegsForCard(ev, r0, initial, kind, reporter){
     toQ.addEventListener('input', ()=>{ clearTimeout(toTmr); toTmr = setTimeout(toSearch, 250); });
     (async ()=>{
       try{
-        const url = linebotUrl(false); if(!url) throw new Error('no url');
+        const url = linebotUrl(false) || await loadCloudBotUrl(); if(!url) throw new Error('這台裝置還沒有小幫手網址，小幫手更新到 v1.96 後重新整理即可');
         const idToken = await auth.currentUser.getIdToken();
         const res = await fetch(url, {method:'POST', body: JSON.stringify({action:'people', op:'friends', from:'fahui', idToken})});
         const out = await res.json();
@@ -5299,9 +5299,22 @@ window.KutingPeople = function(o){
   render();
   load("list");
 };
+/* v5.55（小朱 12-19 手機「網路連不到小幫手（no url）」）：小幫手 v1.96 起把自己的網址寫到 contacts/botConfig（只有啟用中志工能讀），
+   登入後台自動讀取存到這台裝置，手機、新電腦都不用再貼網址 */
+let cloudBotUrl = '';
+const BOT_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+async function loadCloudBotUrl(){
+  try{
+    const d = await db.collection('contacts').doc('botConfig').get();
+    const u = d.exists ? String((d.data()||{}).botUrl||'') : '';
+    if(BOT_URL_RE.test(u)){ cloudBotUrl = u; try{ localStorage.setItem(LINEBOT_URL_KEY, u); }catch(e){} }
+  }catch(e){ console.warn('botConfig', e && e.code); }
+  return cloudBotUrl;
+}
 function linebotUrl(ask){
   let url = '';
   try{ url = localStorage.getItem(LINEBOT_URL_KEY) || ''; }catch(e){}
+  if(!url) url = cloudBotUrl;
   if(url && !ask) return url;
   const input = prompt('第一次使用：請貼上小幫手的網址（LINE Developers 的 Webhook URL，或 Apps Script 部署的網頁應用程式網址）', url);
   if(input==null) return '';
@@ -10030,6 +10043,7 @@ auth.onAuthStateChanged(async user=>{
   adminUnlocked = staffActive();
   authReady = true;
   lineInboxSync();
+  if(adminUnlocked) loadCloudBotUrl();   // v5.55
   // v4.3：跟 v3 一樣，打開網頁一律先顯示「我要報名」，要進後台請按「後台管理」
   if(!adminUnlocked && view==='admin'){ view='public'; render(); }
 });
