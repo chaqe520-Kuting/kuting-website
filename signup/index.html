@@ -1241,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.53 ・ 2026-12-15（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.54 ・ 2026-12-19（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.54（2026-12-19）</b>：報名成功／收款確認「傳給哪個 LINE」搜尋英文不分大小寫，打「nina」也找得到「莊芯葇 Nina」（小朱：電腦找得到、手機打小寫找不到）；好友名單讀不到時寫出原因。<br>
       <b>v5.53（2026-12-15）</b>：對照財務收入「只列紅包袋活動名稱對應本場次的收入」：場次名稱裡 4 個字以上的詞，財務活動寫到其中連續 2 個字也算對上（例：場次「歲末孝親報恩 梁皇寶懺」，財務寫「115年歲末梁皇法會」原本不會列出，現在會）（小朱）。<br>
       <b>v5.52（2026-12-15）</b>：報名成功通知照勾選產生（小朱）：在報名清單左邊勾好幾筆，按其中一筆的「LINE 報名成功」或上方「📨 所選報名成功通知」，卡片就包含勾選的全部報名；沒勾選時照舊帶同一位報名者的報名，報名者寫兩個人（例「林嘉鴻、林佳緯」）其中一位相同也會一起帶。<br>
       <b>v5.51（2026-12-15）</b>：同類合併：報名者寫兩個人的（例「林嘉鴻、林佳緯」），只要其中一位姓名相同，就當同一位報名者合併在一起，合併後報名者兩個人都留（小朱）。報名頁送出、LINE 帶入確認、同去年展開、後台「🧩 同類合併」都適用。<br>
@@ -1252,7 +1253,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.47（2026-11-30）</b>：怎麼知道 LINE 有沒有傳到（小朱）：用「💾 存成圖片檔／📋 複製圖片／分享到 LINE」自己傳的，那筆也會顯示「✓ 已傳報名」或「✓ 已傳收款」（滑過按鈕看時間與方式：小幫手私訊給哪個 LINE／圖片）；後台新增「📨 LINE 傳送紀錄」（預設收合），每次小幫手私訊不論成功或失敗都記一筆並寫失敗原因（要小幫手 v1.89），圖片自己傳的也記一筆，紀錄只增不改。LINE 只告訴我們「已收下」，不會告訴我們對方是否已讀。<br>
       <b>v5.46（2026-11-24）</b>：防止網站再變慢（小朱：之前就發生過）：之後任何一次儲存場次清單，都會自動把夾在清單裡的海報圖片搬成獨立一份；儲存標頭時大圖示自動縮小。「🚀 整理圖片」的備份改存雲端，iPhone／LINE 裡按也不會被下載畫面打斷。<br>
       <b>v5.45（2026-11-24）</b>：加快報名網站開啟速度（小朱）：Excel 工具改成要匯出／匯入時才載入（原本一開頁就下載約 900KB）；海報圖片同時讀取；後台「平台設定」管理者多一個「🚀 整理圖片，加快開啟」，把舊場次還夾在場次清單裡的海報原圖搬出去、標頭小圖示縮小（先自動下載備份，開網頁本身只讀不寫）；之後上傳的標頭圖示自動縮成小圖。<br>
-      <b>v5.44（2026-11-24）</b>：統計頁「各場法會報名筆數與金額」可以勾選要比較的場次，也可以加入信徒查詢的往年場次（小朱）。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -4297,8 +4297,8 @@ async function pickRegsForCard(ev, r0, initial, kind, reporter){
     // v4.95（小朱）：不再自動傳給「幫忙報名的 LINE」，先選傳給誰、按確認才送
     const toEl = bg.querySelector('#pkTo'), toQ = bg.querySelector('#pkToQ'), toHits = bg.querySelector('#pkToHits'), yesBtn = bg.querySelector('[data-pk="yes"]');
     const extraTo = new Map();     // 搜尋加進來的 LINE
-    let friends = null, picked = '';
-    const nk = x=>String(x||'').replace(/\s+/g,'');
+    let friends = null, picked = '', friendsErr = '';   // v5.54：好友名單讀不到時寫出原因
+    const nk = x=>String(x||'').replace(/\s+/g,'').toLowerCase();   // v5.54：英文不分大小寫（小朱：打 nina 找不到「莊芯葇 Nina」）
     // v4.96（小朱）：LINE 上記錯的姓名可以直接按 ✕ 拿掉
     const chips = (id, names)=>(names||[]).length ? '記住的姓名：' + names.slice(0,12).map(n=>`<span style="display:inline-flex;align-items:center;gap:2px;margin:2px 4px 2px 0;padding:0 2px 0 8px;border:1px solid var(--line);border-radius:12px;background:#fff;">${escHtml(n)}<button type="button" data-pkrm="${escHtml(id)}" data-pkrmn="${escHtml(n)}" title="這個姓名不屬於這個 LINE，拿掉" style="border:0;background:none;color:var(--vermilion);font-weight:700;min-height:0;padding:0 6px;cursor:pointer;">✕</button></span>`).join('') : '';
     const toOpts = ()=>{
@@ -4336,6 +4336,7 @@ async function pickRegsForCard(ev, r0, initial, kind, reporter){
       if(!k){ toHits.innerHTML = ''; return; }
       if(!friends){ toHits.innerHTML = '<div class="hint">LINE 好友名單還沒讀到（小幫手要更新到 v1.66）</div>'; return; }
       const hits = friends.filter(fr=>fr.friend!==false && (nk(fr.displayName).includes(k) || (fr.names||[]).some(n=>nk(n).includes(k)))).slice(0,15);
+      if(friendsErr && !friends.length){ toHits.innerHTML = '<div class="hint" style="color:var(--vermilion);">⚠️ LINE 好友名單沒讀到：' + escHtml(friendsErr) + '，請重新整理再試，或改產生圖片自己傳</div>'; return; }
       toHits.innerHTML = hits.length ? hits.map(fr=>`<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dotted var(--line);font-size:14px;"><button type="button" class="btn btn-ghost btn-sm" data-pktoadd="${escHtml(fr.id)}">選這個</button><span>LINE「<b>${escHtml(fr.displayName||'（沒有名稱）')}</b>」${fr.staff?'（志工）':''}${fr.friend===false?'（已封鎖或不是好友）':''}<div style="font-size:13px;">${chips(fr.id, fr.names)}</div></span></div>`).join('') : '<div class="hint">找不到這個 LINE</div>';
     };
     let toTmr = null;
@@ -4347,7 +4348,8 @@ async function pickRegsForCard(ev, r0, initial, kind, reporter){
         const res = await fetch(url, {method:'POST', body: JSON.stringify({action:'people', op:'friends', from:'fahui', idToken})});
         const out = await res.json();
         friends = (out && out.ok && Array.isArray(out.list)) ? out.list : [];
-      }catch(e){ console.error('line friends', e); friends = []; }
+        if(!(out && out.ok)) friendsErr = (out && (out.error||out.msg)) || '小幫手沒有回應';
+      }catch(e){ console.error('line friends', e); friends = []; friendsErr = '網路連不到小幫手（' + (e && e.message || '') + '）'; }
       if(document.body.contains(bg)){ drawTo(); toSearch(); }
     })();
     const row = r=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dotted var(--line);font-weight:400;margin:0;cursor:pointer;">
