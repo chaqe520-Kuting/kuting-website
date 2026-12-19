@@ -1241,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.55 ・ 2026-12-19（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.56 ・ 2026-12-19（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.56（2026-12-19）</b>：手機還是要貼小幫手網址的修正（小朱）：有網址的電腦打開法會後台時，自動把網址存上雲端（只有啟用中志工讀得到），手機登入自動讀取；讀好友名單前先讀雲端，不再先跳出貼網址的框；貼錯網址時說明怎麼做。<br>
       <b>v5.55（2026-12-19）</b>：手機傳 LINE 出現「網路連不到小幫手（no url）」修正（小朱）：原因是小幫手網址只存在當初貼過網址的那台電腦；現在登入後台會自動從雲端讀取小幫手網址（要小幫手 v1.96），手機、新電腦都不用再貼。<br>
       <b>v5.54（2026-12-19）</b>：報名成功／收款確認「傳給哪個 LINE」搜尋英文不分大小寫，打「nina」也找得到「莊芯葇 Nina」（小朱：電腦找得到、手機打小寫找不到）；好友名單讀不到時寫出原因。<br>
       <b>v5.53（2026-12-15）</b>：對照財務收入「只列紅包袋活動名稱對應本場次的收入」：場次名稱裡 4 個字以上的詞，財務活動寫到其中連續 2 個字也算對上（例：場次「歲末孝親報恩 梁皇寶懺」，財務寫「115年歲末梁皇法會」原本不會列出，現在會）（小朱）。<br>
@@ -1252,7 +1253,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.49（2026-12-15）</b>：「從 LINE 貼上快速匯入」寫「同去年」時，不只認報名者：貼上內容寫到的每個姓名（報名者、陽世者、已逝先人、地基主戶長…）都拿去比對這場匯入的去年 Excel，對到的每一筆都帶出來，並寫出認出誰、在哪一欄；貼上內容寫的報名者去年也是報名者時，帶出的每一筆報名者都用這位。只用這場自己匯入的去年資料（小朱）。版本紀錄只顯示最近 10 個版本（小朱）。<br>
       <b>v5.48（2026-12-06）</b>：已收款但沒有財務對應的報名（例：先在報名管理直接標已收款，或一次付好幾筆），可以在「📊 對帳總表」最下面「🔗 補上財務對應」依姓名選一筆還沒對應的財務收入補上，金額相同的會自動先選好；收款狀態不變，會記在對照紀錄（小朱）。<br>
       <b>v5.47（2026-11-30）</b>：怎麼知道 LINE 有沒有傳到（小朱）：用「💾 存成圖片檔／📋 複製圖片／分享到 LINE」自己傳的，那筆也會顯示「✓ 已傳報名」或「✓ 已傳收款」（滑過按鈕看時間與方式：小幫手私訊給哪個 LINE／圖片）；後台新增「📨 LINE 傳送紀錄」（預設收合），每次小幫手私訊不論成功或失敗都記一筆並寫失敗原因（要小幫手 v1.89），圖片自己傳的也記一筆，紀錄只增不改。LINE 只告訴我們「已收下」，不會告訴我們對方是否已讀。<br>
-      <b>v5.46（2026-11-24）</b>：防止網站再變慢（小朱：之前就發生過）：之後任何一次儲存場次清單，都會自動把夾在清單裡的海報圖片搬成獨立一份；儲存標頭時大圖示自動縮小。「🚀 整理圖片」的備份改存雲端，iPhone／LINE 裡按也不會被下載畫面打斷。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -4343,7 +4343,9 @@ async function pickRegsForCard(ev, r0, initial, kind, reporter){
     toQ.addEventListener('input', ()=>{ clearTimeout(toTmr); toTmr = setTimeout(toSearch, 250); });
     (async ()=>{
       try{
-        const url = linebotUrl(false) || await loadCloudBotUrl(); if(!url) throw new Error('這台裝置還沒有小幫手網址，小幫手更新到 v1.96 後重新整理即可');
+        let url = ''; try{ url = localStorage.getItem(LINEBOT_URL_KEY) || ''; }catch(_){}
+        if(!url) url = await loadCloudBotUrl();
+        if(!url) throw new Error('這台裝置還沒有小幫手網址：請用傳得出去的那台電腦打開法會後台一次（會自動存上雲端），再回手機重新整理');
         const idToken = await auth.currentUser.getIdToken();
         const res = await fetch(url, {method:'POST', body: JSON.stringify({action:'people', op:'friends', from:'fahui', idToken})});
         const out = await res.json();
@@ -5304,10 +5306,20 @@ window.KutingPeople = function(o){
 let cloudBotUrl = '';
 const BOT_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 async function loadCloudBotUrl(){
+  if(cloudBotUrl) return cloudBotUrl;
+  const pick = d=>{ const u = d && d.exists ? String((d.data()||{}).botUrl||'') : ''; return BOT_URL_RE.test(u) ? u : ''; };
+  let local = '';
+  try{ local = localStorage.getItem(LINEBOT_URL_KEY) || ''; }catch(e){}
   try{
-    const d = await db.collection('contacts').doc('botConfig').get();
-    const u = d.exists ? String((d.data()||{}).botUrl||'') : '';
-    if(BOT_URL_RE.test(u)){ cloudBotUrl = u; try{ localStorage.setItem(LINEBOT_URL_KEY, u); }catch(e){} }
+    // 小幫手 v1.96 寫的 contacts/botConfig；沒有的話用志工電腦存上去的 finAliases/botConfig（兩個都只有啟用中志工能讀）
+    let u = pick(await db.collection('contacts').doc('botConfig').get().catch(()=>null));
+    if(!u) u = pick(await db.collection('finAliases').doc('botConfig').get().catch(()=>null));
+    if(u){ cloudBotUrl = u; try{ localStorage.setItem(LINEBOT_URL_KEY, u); }catch(e){} }
+    else if(BOT_URL_RE.test(local)){
+      // 這台有網址、雲端還沒有 → 存上雲端，手機、其他電腦登入就讀得到（v5.56）
+      cloudBotUrl = local;
+      await db.collection('finAliases').doc('botConfig').set({botUrl: local, at: Date.now(), by: (staff && staff.name) || ''}).catch(e=>console.warn('botConfig save', e && e.code));
+    }
   }catch(e){ console.warn('botConfig', e && e.code); }
   return cloudBotUrl;
 }
@@ -5320,10 +5332,12 @@ function linebotUrl(ask){
   if(input==null) return '';
   url = String(input).trim().split('?')[0];
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)){
-    alert('網址格式不對，應該像 https://script.google.com/macros/s/……/exec');
+    alert('網址格式不對，應該像 https://script.google.com/macros/s/……/exec（不是 LINE 加好友網址）。\n\n比較簡單的方法：用之前傳得出去的那台電腦打開法會後台一次，網址會自動存上雲端，手機重新整理就能用。');
     return '';
   }
   try{ localStorage.setItem(LINEBOT_URL_KEY, url); }catch(e){}
+  cloudBotUrl = url;
+  if(staffActive()) db.collection('finAliases').doc('botConfig').set({botUrl: url, at: Date.now(), by: (staff && staff.name) || ''}).catch(()=>{});   // v5.56 貼過一次，其他裝置都讀得到
   return url;
 }
 async function lineInboxMove(id, btn){
