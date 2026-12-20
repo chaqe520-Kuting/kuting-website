@@ -1241,8 +1241,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.56 ・ 2026-12-19（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.57 ・ 2026-12-20（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.57（2026-12-20）</b>：LINE 貼上快速辨識：「個人主牌位-黃○昌 $3600」這種位別、姓名、金額寫在同一行的，姓名放到陽世者姓名、地址放到住家地址、類別帶「消災個人／公司」、金額換成份數（原本被當成超薦祖先、姓名不見、份數變 3600）（小朱）。<br>
       <b>v5.56（2026-12-19）</b>：手機還是要貼小幫手網址的修正（小朱）：有網址的電腦打開法會後台時，自動把網址存上雲端（只有啟用中志工讀得到），手機登入自動讀取；讀好友名單前先讀雲端，不再先跳出貼網址的框；貼錯網址時說明怎麼做。<br>
       <b>v5.55（2026-12-19）</b>：手機傳 LINE 出現「網路連不到小幫手（no url）」修正（小朱）：原因是小幫手網址只存在當初貼過網址的那台電腦；現在登入後台會自動從雲端讀取小幫手網址（要小幫手 v1.96），手機、新電腦都不用再貼。<br>
       <b>v5.54（2026-12-19）</b>：報名成功／收款確認「傳給哪個 LINE」搜尋英文不分大小寫，打「nina」也找得到「莊芯葇 Nina」（小朱：電腦找得到、手機打小寫找不到）；好友名單讀不到時寫出原因。<br>
@@ -1252,7 +1253,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.50（2026-12-15）</b>：LINE 貼上「同去年」查不到去年資料時，直接顯示「沒有去年報名資料」；只寫姓名＋同去年的，不帶出任何欄位或數量，並取消勾選、不會匯入；有寫其他內容的，只保留信徒這次寫的（小朱）。<br>
       <b>v5.49（2026-12-15）</b>：「從 LINE 貼上快速匯入」寫「同去年」時，不只認報名者：貼上內容寫到的每個姓名（報名者、陽世者、已逝先人、地基主戶長…）都拿去比對這場匯入的去年 Excel，對到的每一筆都帶出來，並寫出認出誰、在哪一欄；貼上內容寫的報名者去年也是報名者時，帶出的每一筆報名者都用這位。只用這場自己匯入的去年資料（小朱）。版本紀錄只顯示最近 10 個版本（小朱）。<br>
       <b>v5.48（2026-12-06）</b>：已收款但沒有財務對應的報名（例：先在報名管理直接標已收款，或一次付好幾筆），可以在「📊 對帳總表」最下面「🔗 補上財務對應」依姓名選一筆還沒對應的財務收入補上，金額相同的會自動先選好；收款狀態不變，會記在對照紀錄（小朱）。<br>
-      <b>v5.47（2026-11-30）</b>：怎麼知道 LINE 有沒有傳到（小朱）：用「💾 存成圖片檔／📋 複製圖片／分享到 LINE」自己傳的，那筆也會顯示「✓ 已傳報名」或「✓ 已傳收款」（滑過按鈕看時間與方式：小幫手私訊給哪個 LINE／圖片）；後台新增「📨 LINE 傳送紀錄」（預設收合），每次小幫手私訊不論成功或失敗都記一筆並寫失敗原因（要小幫手 v1.89），圖片自己傳的也記一筆，紀錄只增不改。LINE 只告訴我們「已收下」，不會告訴我們對方是否已讀。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -2883,9 +2883,41 @@ function buildMappedEntries(entries, ev){
         fields[result.key] = ov + (isAddrField(fd) ? '；' : '、') + nt;
       else fields[result.key] = nv;
     }
-    else fees[result.key] = result.value;
+    else {
+      // v5.57（小朱 12-20）：「個人主牌位-黃建昌 $3600-」：費用那一行同時寫了姓名、金額 → 姓名放到這個位別的姓名欄（類別跟著對），金額換算成份數
+      const sp = condEv ? splitFeeLineName(ev, result.key, result.value, rawFull) : null;
+      if(sp && sp.name){ const nk = sp.field.k; fields[nk] = filled(nk) && !String(fields[nk]).includes(sp.name) ? fields[nk] + '、' + sp.name : sp.name; lastName = nk; }
+      fees[result.key] = sp ? sp.qty : result.value;
+    }
   });
   return {fields, fees, unmapped};
+}
+function feeNameField(ev, fl){
+  const ok = f=>f && !isAddrField(f) && !isPhoneField(f) && !isAncestorField(f) && !f.isShared && (f.type||'text')!=='radio' && f.type!=='select' && f.k!=='reporter' && f.k!=='note';
+  if(fl.auto && fl.auto.k){ const f = (ev.fields||[]).find(x=>x.k===fl.auto.k); return ok(f) ? f : null; }
+  if(!(fl.showIf && fl.showIf.k)) return null;
+  const same = f=>f.showIf && f.showIf.k===fl.showIf.k && JSON.stringify(f.showIf.v||[])===JSON.stringify(fl.showIf.v||[]);
+  return (ev.fields||[]).find(f=>same(f) && ok(f)) || null;
+}
+function splitFeeLineName(ev, feeKey, value, raw){
+  const fl = (ev.fees||[]).find(x=>x.k===feeKey);
+  if(!fl || fl.mode==='amount') return null;
+  const fd = feeNameField(ev, fl);
+  // 份數：「$3600」「3600元」「NT$7,200」＝單價的幾倍；其他照原樣
+  let qty = value;
+  const num = String(value||'').replace(/[一-鿿、]+/g,'').replace(/NT|[＄$元,，\s\-－~～]/gi,'');
+  if(!num && /[一-鿿]/.test(String(value||''))) qty = '';   // 「主牌位：王小明」只寫姓名＝依人數算
+  if(/^\d+$/.test(num)){
+    const n = Number(num), pr = Number(fl.price)||0;
+    if(pr && n===pr) qty = '';
+    else if(pr && n>pr && n%pr===0) qty = String(n/pr);
+  }
+  if(!fd) return {qty, name:'', field:null};
+  // 姓名：整行拿掉位別、類別、金額這些字，剩下 2～4 個中文字的才算姓名
+  const rest = String(raw||'').replace(/NT\$?|[＄$]?[\d,]+\s*元?|每[位戶人份]/g,' ')
+    .replace(/個人|公司|行號|消災|祈福|延壽|超薦|超渡|梁皇|寶懺|法會|紅色|黃色|[主小副]?[牌蓮]位|地基主|已逝先人|先人|倒房|陽世者?|報名者?|報名人|姓名|份數|數量/g,' ');
+  const names = rest.split(/[^一-鿿]+/).filter(w=>w.length>=2 && w.length<=4);
+  return {qty, name: names.join('、'), field: fd};
 }
 
 function guessFees(header, ev){
@@ -3319,7 +3351,14 @@ function fixJijiPlacement(ev, b, mapped, guessed){
   }
 }
 function analyzeBlock(b, ev){
-  const mapped = buildMappedEntries(b.rawEntries || b.entries, ev);
+  let ents = b.rawEntries || b.entries;
+  // v5.57：第一行（被當標題）就是「主牌位 陳大同 3600」這種位別＋姓名 → 也當成一行內容來認
+  if(ev && evHasCond(ev) && b.header){
+    const hm = matchKeywordPrefix(String(b.header), ev);
+    const sp = hm && hm.kind==='fee' ? splitFeeLineName(ev, hm.key, '', b.header) : null;
+    if(sp && sp.name && sp.field) ents = [{label:'', value:String(b.header), raw:String(b.header)}, ...(ents||[])];
+  }
+  const mapped = buildMappedEntries(ents, ev);
   fixMislabeled(ev, mapped);
   const guessed = guessUnmapped(ev, mapped);
   const fee = {};
