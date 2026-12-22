@@ -1272,8 +1272,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.59 ・ 2026-12-22（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.60 ・ 2026-12-22（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.60（2026-12-22）</b>：唱名名單（A3）地基主：同一位報名者在一格寫了好幾戶（例「王○明：○○路1號、李○華地基主：○○街2號」，或姓名寫兩位、地址寫兩個），改成一戶一列分開列出；同一戶寫兩次只列一次（小朱）。<br>
       <b>v5.59（2026-12-22）</b>：對照財務收入：信徒關聯表「姓名連動」同一戶的家人也算對上（小朱）。例：匯款者寫劉○函、報名者是陳○彥，兩位同一戶就會列在一起，並標「🏠 家人（姓名連動）」；本人姓名對得上的優先。<br>
       <b>v5.58（2026-12-20）</b>：LINE 貼上辨識的份數如果剛好等於單價（例「主牌位 3600」），自動換成 1 份，不會再把金額當份數，讓統計變成一千多萬（小朱）。<br>
       <b>v5.57（2026-12-20）</b>：LINE 貼上快速辨識：「個人主牌位-黃○昌 $3600」這種位別、姓名、金額寫在同一行的，姓名放到陽世者姓名、地址放到住家地址、類別帶「消災個人／公司」、金額換成份數（原本被當成超薦祖先、姓名不見、份數變 3600）（小朱）。<br>
@@ -1283,7 +1284,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.53（2026-12-15）</b>：對照財務收入「只列紅包袋活動名稱對應本場次的收入」：場次名稱裡 4 個字以上的詞，財務活動寫到其中連續 2 個字也算對上（例：場次「歲末孝親報恩 梁皇寶懺」，財務寫「115年歲末梁皇法會」原本不會列出，現在會）（小朱）。<br>
       <b>v5.52（2026-12-15）</b>：報名成功通知照勾選產生（小朱）：在報名清單左邊勾好幾筆，按其中一筆的「LINE 報名成功」或上方「📨 所選報名成功通知」，卡片就包含勾選的全部報名；沒勾選時照舊帶同一位報名者的報名，報名者寫兩個人（例「林嘉鴻、林佳緯」）其中一位相同也會一起帶。<br>
       <b>v5.51（2026-12-15）</b>：同類合併：報名者寫兩個人的（例「林嘉鴻、林佳緯」），只要其中一位姓名相同，就當同一位報名者合併在一起，合併後報名者兩個人都留（小朱）。報名頁送出、LINE 帶入確認、同去年展開、後台「🧩 同類合併」都適用。<br>
-      <b>v5.50（2026-12-15）</b>：LINE 貼上「同去年」查不到去年資料時，直接顯示「沒有去年報名資料」；只寫姓名＋同去年的，不帶出任何欄位或數量，並取消勾選、不會匯入；有寫其他內容的，只保留信徒這次寫的（小朱）。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -9821,6 +9821,28 @@ function chantNames(v){
     .map(x=>x.replace(/^[\s\d０-９.．、)）(（\-]+/,'').trim())
     .filter(x=>/[A-Za-z一-鿿À-ỹ]/.test(x));
 }
+const CHANT_ADDR_RE = /[號樓路街巷弄村里鄰段]/;
+function chantJijiSplit(yang, addr){
+  yang = String(yang||'').trim(); addr = String(addr||'').trim();
+  const names = chantNames(yang);
+  if(!addr) return names.length > 1 ? names.map(n=>({yang:n, addr:''})) : [{yang, addr}];
+  const LAB = /(^|[、，,;；\s　])([^、，,;；\s　:：]{1,6}?)(?:之)?(?:地基主|地祇主|地基公)?\s*[:：]\s*/g;
+  const labs = []; let m;
+  while((m = LAB.exec(addr))){ const nm = m[2].replace(/(?:之)?(?:地基主|地祇主|地基公)$/,''); if(!/^[A-Za-z一-鿿○〇Ｏ]{2,6}$/.test(nm) || /[號樓路街巷弄市縣區鄉鎮]/.test(nm)) continue; labs.push({nm, at:m.index + m[1].length, end:LAB.lastIndex}); }
+  const parts = t=>t.split(/[、，,;；]+|\s{1,}|　+/).map(x=>x.trim()).filter(Boolean);
+  // 把同一段裡用「、」或空格隔開的好幾個地址拆開（每段都要像地址才拆）
+  const addrs = t=>{ const ps = parts(t); return ps.length > 1 && ps.every(x=>CHANT_ADDR_RE.test(x)) ? ps : (t.trim() ? [t.trim().replace(/[、，,;；\s　]+$/,'')] : []); };
+  const out = [];
+  if(labs.length){
+    const pre = addr.slice(0, labs[0].at);
+    addrs(pre).forEach((a, i, all)=>out.push({yang: names.length === all.length ? names[i] : yang, addr:a}));
+    labs.forEach((l, i)=>addrs(addr.slice(l.end, i+1 < labs.length ? labs[i+1].at : addr.length)).forEach(a=>out.push({yang:l.nm, addr:a})));
+    return out.length ? out : [{yang, addr}];
+  }
+  const as = addrs(addr);
+  if(as.length > 1) return as.map((a, i)=>({yang: names.length === as.length ? names[i] : yang, addr:a}));
+  return [{yang, addr}];
+}
 function chantBuild(ev, regs){
   const out = {main:[], sub:[], jiji:[], pmain:[], psub:[]}, warn = [];
   const q = (r,k)=>Number((r.fee||{})[k])||0;
@@ -9845,19 +9867,22 @@ function chantBuild(ev, regs){
     } else if(subQ) warn.push(`${who}：小蓮位 ${subQ} 份，但沒有填先人姓名`);
     // 地基主：陽上人＝地基主戶長，地址＝地基主地址
     // 去年 Excel／LINE 常寫成「王小明地基主：○○路○號」一格，多戶用換行 → 拆成姓名＋地址、一戶一欄
-    const jq = q(r,'jijiFee'), jAddr = one(f.jijiAddr);
+    const jq = q(r,'jijiFee'), jAddr = one(f.jijiAddr); let jN = 0;
     const jList = String(f.jijiName||'').split(/\n+|　+|\s{2,}/).map(x=>x.trim()).filter(Boolean)
       .reduce((a,x)=>{ const pv = a[a.length-1]; if(pv!=null && (/^[:：(（]/.test(x) || /(?:地基主|地祇主|地基公|[:：])$/.test(pv))) a[a.length-1] = pv + x; else a.push(x); return a; }, []).map(x=>{
       const m = x.match(/^(.*?)\s*(?:之)?(?:地基主|地祇主|地基公)?\s*[:：]\s*(.+)$/);
       return m && m[1] ? {yang:m[1].replace(/(?:之)?(?:地基主|地祇主|地基公)$/,'').trim(), addr:m[2].trim()} : {yang:x.replace(/(?:之)?(?:地基主|地祇主|地基公)$/,'').trim(), addr:''};
     }).filter(x=>x.yang);
     if(!jList.length && jq) warn.push(`${who}：地基主 ${jq} 份，但沒有填戶長姓名`);
-    jList.forEach(x=>{
-      if(!x.addr) x.addr = jAddr;
+    // v5.60（小朱 12-22）：一格寫好幾戶（「王○明：○○路1號、李○華地基主：○○街2號」、姓名寫兩位地址寫兩個）→ 一戶一列
+    const seen = {};
+    jList.flatMap(x=>chantJijiSplit(x.yang, x.addr || jAddr)).forEach(x=>{
+      const k = x.yang + '|' + x.addr; if(seen[k]) return; seen[k] = 1;   // 同戶長同地址寫了兩次只列一次
+
       if(!x.addr) warn.push(`${who}：地基主「${x.yang}」沒有填地址`);
-      out.jiji.push(x);
+      out.jiji.push(x); jN++;
     });
-    if(jq && jList.length && jq !== jList.length) warn.push(`${who}：地基主寫了 ${jList.length} 戶、繳 ${jq} 份，請核對`);
+    if(jq && jN && jq !== jN) warn.push(`${who}：地基主寫了 ${jN} 戶、繳 ${jq} 份，請核對`);
     // 消災牌位：前面「主牌位份數」個名字放主牌位，其餘放小牌位
     const lives = chantNames(f.liveName), pm = q(r,'personMain'), ps = q(r,'personSub');
     if(lives.length){
