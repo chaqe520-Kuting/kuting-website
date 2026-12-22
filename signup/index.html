@@ -1272,8 +1272,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.60 ・ 2026-12-22（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.61 ・ 2026-12-22（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.61（2026-12-22）</b>：唱名名單（A3）主蓮位、小蓮位、主牌位、小牌位也比照地基主：一格寫好幾位一律拆成一列一位（以前份數比人數少會合在同一欄，現在只在上方提醒核對）；地址寫「王○明：○○路1號、李○華：○○街2號」或地址個數和人數一樣時，各配各的地址（小朱）。<br>
       <b>v5.60（2026-12-22）</b>：唱名名單（A3）地基主：同一位報名者在一格寫了好幾戶（例「王○明：○○路1號、李○華地基主：○○街2號」，或姓名寫兩位、地址寫兩個），改成一戶一列分開列出；同一戶寫兩次只列一次（小朱）。<br>
       <b>v5.59（2026-12-22）</b>：對照財務收入：信徒關聯表「姓名連動」同一戶的家人也算對上（小朱）。例：匯款者寫劉○函、報名者是陳○彥，兩位同一戶就會列在一起，並標「🏠 家人（姓名連動）」；本人姓名對得上的優先。<br>
       <b>v5.58（2026-12-20）</b>：LINE 貼上辨識的份數如果剛好等於單價（例「主牌位 3600」），自動換成 1 份，不會再把金額當份數，讓統計變成一千多萬（小朱）。<br>
@@ -1283,7 +1284,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.54（2026-12-19）</b>：報名成功／收款確認「傳給哪個 LINE」搜尋英文不分大小寫，打「nina」也找得到「莊芯葇 Nina」（小朱：電腦找得到、手機打小寫找不到）；好友名單讀不到時寫出原因。<br>
       <b>v5.53（2026-12-15）</b>：對照財務收入「只列紅包袋活動名稱對應本場次的收入」：場次名稱裡 4 個字以上的詞，財務活動寫到其中連續 2 個字也算對上（例：場次「歲末孝親報恩 梁皇寶懺」，財務寫「115年歲末梁皇法會」原本不會列出，現在會）（小朱）。<br>
       <b>v5.52（2026-12-15）</b>：報名成功通知照勾選產生（小朱）：在報名清單左邊勾好幾筆，按其中一筆的「LINE 報名成功」或上方「📨 所選報名成功通知」，卡片就包含勾選的全部報名；沒勾選時照舊帶同一位報名者的報名，報名者寫兩個人（例「林嘉鴻、林佳緯」）其中一位相同也會一起帶。<br>
-      <b>v5.51（2026-12-15）</b>：同類合併：報名者寫兩個人的（例「林嘉鴻、林佳緯」），只要其中一位姓名相同，就當同一位報名者合併在一起，合併後報名者兩個人都留（小朱）。報名頁送出、LINE 帶入確認、同去年展開、後台「🧩 同類合併」都適用。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -9843,6 +9843,16 @@ function chantJijiSplit(yang, addr){
   if(as.length > 1) return as.map((a, i)=>({yang: names.length === as.length ? names[i] : yang, addr:a}));
   return [{yang, addr}];
 }
+// v5.61：好幾位共用一格地址時，地址寫「王○明：○○路1號、李○華：○○街2號」或地址個數＝人數 → 各配各的；否則都用整格地址
+function chantPairAddr(names, addr){
+  addr = String(addr||'').trim();
+  if(names.length < 2 || !addr) return names.map(()=>addr);
+  const sp = chantJijiSplit(names.join('、'), addr), by = {};
+  sp.forEach(x=>{ if(!(x.yang in by)) by[x.yang] = x.addr; });
+  if(names.some(n=>n in by)) return names.map(n=>n in by ? by[n] : addr);
+  if(sp.length === names.length && sp.every((x,i)=>x.yang === names[i])) return sp.map(x=>x.addr);
+  return names.map(()=>addr);
+}
 function chantBuild(ev, regs){
   const out = {main:[], sub:[], jiji:[], pmain:[], psub:[]}, warn = [];
   const q = (r,k)=>Number((r.fee||{})[k])||0;
@@ -9855,15 +9865,18 @@ function chantBuild(ev, regs){
     const mainN = anc.length + per.length, mainQ = q(r,'mainHousehold') + q(r,'mainDeceased');
     if(mainN){
       const addr = one(f.mainAddr);
-      if(mainQ && mainQ < mainN){ out.main.push({name:[...anc,...per].join('、'), addr, yang}); warn.push(`${who}：主蓮位寫了 ${mainN} 位、繳 ${mainQ} 份，已合在同一欄`); }
-      else [...anc,...per].forEach(n=>out.main.push({name:n, addr, yang}));
+      // v5.61（小朱 12-22）：一格好幾位一律拆開，一列一位（份數不符只提醒，不再合在同一欄）
+      const all = [...anc,...per], as = chantPairAddr(all, addr);
+      if(mainQ && mainQ !== mainN) warn.push(`${who}：主蓮位寫了 ${mainN} 位、繳 ${mainQ} 份，請核對`);
+      all.forEach((n,i)=>out.main.push({name:n, addr:as[i], yang}));
     } else if(mainQ) warn.push(`${who}：主蓮位 ${mainQ} 份，但沒有填祖先／先人姓名`);
     // 小蓮位（已逝及倒房）
     const subs = chantNames(f.subName), subQ = q(r,'subDeceased');
     if(subs.length){
       const addr = one(f.subAddr) || one(f.mainAddr);
-      if(subQ && subQ < subs.length){ out.sub.push({name:subs.join('、'), addr, yang}); warn.push(`${who}：小蓮位寫了 ${subs.length} 位、繳 ${subQ} 份，已合在同一欄`); }
-      else subs.forEach(n=>out.sub.push({name:n, addr, yang}));
+      const as = chantPairAddr(subs, addr);
+      if(subQ && subQ !== subs.length) warn.push(`${who}：小蓮位寫了 ${subs.length} 位、繳 ${subQ} 份，請核對`);
+      subs.forEach((n,i)=>out.sub.push({name:n, addr:as[i], yang}));
     } else if(subQ) warn.push(`${who}：小蓮位 ${subQ} 份，但沒有填先人姓名`);
     // 地基主：陽上人＝地基主戶長，地址＝地基主地址
     // 去年 Excel／LINE 常寫成「王小明地基主：○○路○號」一格，多戶用換行 → 拆成姓名＋地址、一戶一欄
@@ -9893,8 +9906,9 @@ function chantBuild(ev, regs){
       else if(!pm && !ps){ mainNames = lives; subNames = []; warn.push(`${who}：消災姓名沒有份數，先放主牌位`); }
       else { mainNames = lives.slice(0, pm); subNames = lives.slice(pm); if(!subNames.length) subNames = []; }
       if(lives.length !== pm + ps && (pm || ps)) warn.push(`${who}：消災寫了 ${lives.length} 位、主牌位 ${pm}＋小牌位 ${ps} 份，請核對`+(pm && ps ? `（前 ${pm} 位放主牌位，其餘放小牌位）` : ''));
-      mainNames.forEach(n=>out.pmain.push({name:n, addr}));
-      subNames.forEach(n=>out.psub.push({name:n, addr}));
+      const as = chantPairAddr(lives, addr);
+      mainNames.forEach((n,i)=>out.pmain.push({name:n, addr:as[i]}));
+      subNames.forEach((n,i)=>out.psub.push({name:n, addr:as[mainNames.length + i]}));
     } else if(pm || ps) warn.push(`${who}：消災牌位 ${pm+ps} 份，但沒有填陽世者姓名`);
   });
   return {lists:out, warn};
