@@ -1078,6 +1078,21 @@ window.KutingFinMatch = function(opts){
   .st-tbl td.num,.st-tbl th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .st-scroll{max-height:380px;overflow:auto;border:1px solid var(--paper-2);border-radius:8px;}
   .st-h3{font-size:15px;color:var(--vermilion);margin:18px 0 4px;}
+  .st-evtbl{width:100%;border-collapse:collapse;font-size:14.5px;}
+  .st-evtbl th,.st-evtbl td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top;}
+  .st-evtbl th{background:var(--paper);color:var(--vermilion);font-size:13.5px;white-space:nowrap;}
+  .st-evtbl .n{text-align:right;white-space:nowrap;}
+  .st-evtbl .nm a{color:var(--ink,#3a2a1a);font-weight:700;text-decoration:none;}
+  .st-evtbl tr.tot td{font-weight:700;background:#FBF3E4;}
+  @media (max-width:720px){
+    .st-evtbl thead{display:none;}
+    .st-evtbl,.st-evtbl tbody{display:block;width:100%;}
+    .st-evtbl tr{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 4px;border-bottom:1px solid var(--line);}
+    .st-evtbl td{display:block;border:0;padding:0;}
+    .st-evtbl td.nm{flex:1 1 100%;font-size:15px;}
+    .st-evtbl td[data-l]::before{content:attr(data-l) "：";color:var(--muted);font-size:12.5px;}
+    .st-evtbl .n{text-align:left;}
+  }
   .st-sel{font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:100%;}
   .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;}
   .pill.ok{background:#E5EFD9;color:#4B6B2C;}
@@ -1272,8 +1287,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.61 ・ 2026-12-22（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.62 ・ 2026-12-22（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.62（2026-12-22）</b>：「📊 統計」新增「各法會報名收入與數量」一覽表（小朱）：可依年度、狀態（開放中／準備中／已結束）、法會名稱關鍵字篩選，每場列報名筆數、位數／份數（點開看各項目）、報名金額、已收款、未收款、收款率，最下面合計，可下載 Excel；點場次名稱就看那一場的單場明細。<br>
       <b>v5.61（2026-12-22）</b>：唱名名單（A3）主蓮位、小蓮位、主牌位、小牌位也比照地基主：一格寫好幾位一律拆成一列一位（以前份數比人數少會合在同一欄，現在只在上方提醒核對）；地址寫「王○明：○○路1號、李○華：○○街2號」或地址個數和人數一樣時，各配各的地址（小朱）。<br>
       <b>v5.60（2026-12-22）</b>：唱名名單（A3）地基主：同一位報名者在一格寫了好幾戶（例「王○明：○○路1號、李○華地基主：○○街2號」，或姓名寫兩位、地址寫兩個），改成一戶一列分開列出；同一戶寫兩次只列一次（小朱）。<br>
       <b>v5.59（2026-12-22）</b>：對照財務收入：信徒關聯表「姓名連動」同一戶的家人也算對上（小朱）。例：匯款者寫劉○函、報名者是陳○彥，兩位同一戶就會列在一起，並標「🏠 家人（姓名連動）」；本人姓名對得上的優先。<br>
@@ -1283,7 +1299,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.55（2026-12-19）</b>：手機傳 LINE 出現「網路連不到小幫手（no url）」修正（小朱）：原因是小幫手網址只存在當初貼過網址的那台電腦；現在登入後台會自動從雲端讀取小幫手網址（要小幫手 v1.96），手機、新電腦都不用再貼。<br>
       <b>v5.54（2026-12-19）</b>：報名成功／收款確認「傳給哪個 LINE」搜尋英文不分大小寫，打「nina」也找得到「莊芯葇 Nina」（小朱：電腦找得到、手機打小寫找不到）；好友名單讀不到時寫出原因。<br>
       <b>v5.53（2026-12-15）</b>：對照財務收入「只列紅包袋活動名稱對應本場次的收入」：場次名稱裡 4 個字以上的詞，財務活動寫到其中連續 2 個字也算對上（例：場次「歲末孝親報恩 梁皇寶懺」，財務寫「115年歲末梁皇法會」原本不會列出，現在會）（小朱）。<br>
-      <b>v5.52（2026-12-15）</b>：報名成功通知照勾選產生（小朱）：在報名清單左邊勾好幾筆，按其中一筆的「LINE 報名成功」或上方「📨 所選報名成功通知」，卡片就包含勾選的全部報名；沒勾選時照舊帶同一位報名者的報名，報名者寫兩個人（例「林嘉鴻、林佳緯」）其中一位相同也會一起帶。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -6201,6 +6216,63 @@ function renderStatsUnpaid(sev, sregs){
 /* v5.44（小朱 11-24）：「各場法會報名筆數與金額」可以自己勾選要比較哪幾場，
    也可以加入信徒查詢的往年場次（要先在「同名法會往年比較」載入往年資料）。勾選記在這台電腦。 */
 let statsCmpOpen = false;
+/* v5.62（小朱 12-22）：統計分頁「各法會報名收入與數量」一覽表：依年度、狀態、名稱關鍵字篩選，
+   每場列筆數、位數／份數（點開看各項目）、報名金額、已收款、未收款、收款率，最下面合計；可下載 Excel。只讀不寫。 */
+let stEvFilt = {year:'', state:'', kw:''};
+function stEvState(e){ return e.active===false ? 'end' : e.draft ? 'draft' : 'open'; }
+const ST_EV_STATE = {open:'開放中', draft:'準備中', end:'已結束'};
+function stEvRows(rows){
+  const kws = String(stEvFilt.kw||'').trim().split(/[\s,，、]+/).filter(Boolean);
+  return rows.map(r=>{
+    const y = statEventYear(r.ev), br = statFeeBreakdown(r.ev, statRegs(r.ev.id));
+    const qty = br.filter(b=>b.unit!=='筆').reduce((s,b)=>s+b.qty,0);
+    return Object.assign({}, r, {year:y, state:stEvState(r.ev), br, qty, unpaid:r.total-r.paid});
+  }).filter(r=>(!stEvFilt.year || String(r.year)===stEvFilt.year) && (!stEvFilt.state || r.state===stEvFilt.state) && (!kws.length || kws.every(k=>String(r.ev.name||'').includes(k))))
+    .sort((a,b)=>(b.year||0)-(a.year||0) || String(a.ev.name||'').localeCompare(String(b.ev.name||''),'zh-Hant'));
+}
+function renderStatsEventTable(rows){
+  const years = [...new Set(rows.map(r=>statEventYear(r.ev)).filter(y=>y!=null))].sort((a,b)=>b-a);
+  const list = stEvRows(rows);
+  const sum = k=>list.reduce((s,r)=>s+(r[k]||0),0);
+  const opt = (v,t,cur)=>`<option value="${escHtml(v)}" ${String(cur)===String(v)?'selected':''}>${escHtml(t)}</option>`;
+  const item = r=>r.br.length ? `<details><summary style="cursor:pointer;">${money(r.qty)} ${r.ev.mode==='items'?'份':'位'}</summary><div style="font-size:13px;line-height:1.7;margin-top:4px;">${r.br.map(b=>`${escHtml(b.label)}：${money(b.qty)} ${b.unit}・${money(b.amt)} 元`).join('<br>')}</div></details>` : '—';
+  let html = `<div class="card"><h2>各法會報名收入與數量</h2><p class="st-sub">可依年度、狀態、名稱篩選；位數／份數點開看各項目。已收款＝報名已標收款的金額（測試報名不算）。</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <select id="stEvYear" class="st-sel">${opt('','全部年度',stEvFilt.year)}${years.map(y=>opt(String(y), y+' 年', stEvFilt.year)).join('')}</select>
+      <select id="stEvState" class="st-sel">${opt('','全部狀態',stEvFilt.state)}${Object.keys(ST_EV_STATE).map(k=>opt(k, ST_EV_STATE[k], stEvFilt.state)).join('')}</select>
+      <input id="stEvKw" class="st-sel" placeholder="法會名稱關鍵字（例：梁皇）" value="${escHtml(stEvFilt.kw)}" style="min-width:12em;">
+      <button type="button" class="btn btn-ghost btn-sm" id="stEvXlsx">⬇️ 下載 Excel</button>
+    </div>`;
+  if(!list.length) return html + `<div class="empty">沒有符合的場次。</div></div>`;
+  html += `<table class="st-evtbl"><thead><tr><th>法會場次</th><th>狀態</th><th class="n">報名筆數</th><th class="n">位數／份數</th><th class="n">報名金額</th><th class="n">已收款</th><th class="n">未收款</th><th class="n">收款率</th></tr></thead><tbody>`;
+  list.forEach(r=>{
+    html += `<tr><td class="nm"><a href="#" data-stevpick="${r.ev.id}">${escHtml(r.ev.name)}</a></td><td data-l="狀態">${ST_EV_STATE[r.state]}</td><td class="n" data-l="筆數">${money(r.count)}</td><td class="n" data-l="位數／份數">${item(r)}</td><td class="n" data-l="報名金額">${money(r.total)}</td><td class="n" data-l="已收款" style="color:#2E7D32;">${money(r.paid)}</td><td class="n" data-l="未收款" style="color:var(--vermilion);">${money(r.unpaid)}</td><td class="n" data-l="收款率">${r.total ? (r.paid/r.total*100).toFixed(0)+'%' : '—'}</td></tr>`;
+  });
+  const tt = sum('total'), tp = sum('paid');
+  html += `<tr class="tot"><td class="nm">合計（${list.length} 場）</td><td></td><td class="n" data-l="筆數">${money(sum('count'))}</td><td class="n" data-l="位數／份數">${money(sum('qty'))}</td><td class="n" data-l="報名金額">${money(tt)}</td><td class="n" data-l="已收款">${money(tp)}</td><td class="n" data-l="未收款">${money(tt-tp)}</td><td class="n" data-l="收款率">${tt ? (tp/tt*100).toFixed(0)+'%' : '—'}</td></tr></tbody></table>`;
+  return html + `<p class="hint" style="margin:8px 0 0;">點場次名稱，下面「單場明細」就換成那一場。</p></div>`;
+}
+let stEvRowsCache = [];
+function bindStatsEventTable(rows){
+  stEvRowsCache = rows;
+  const y = document.getElementById('stEvYear'), st = document.getElementById('stEvState'), kw = document.getElementById('stEvKw'), xb = document.getElementById('stEvXlsx');
+  if(y) y.onchange = ()=>{ stEvFilt.year = y.value; render(); };
+  if(st) st.onchange = ()=>{ stEvFilt.state = st.value; render(); };
+  if(kw) kw.onchange = ()=>{ stEvFilt.kw = kw.value; render(); };   // 打完按 Enter 或點別處才篩選（輸入中不重畫）
+  document.querySelectorAll('[data-stevpick]').forEach(a=>{ a.onclick = ev=>{ ev.preventDefault(); statsEventId = a.dataset.stevpick; render(); setTimeout(()=>{ const el = document.getElementById('statsEventSel'); if(el) el.scrollIntoView({block:'center'}); }, 50); }; });
+  if(xb) xb.onclick = async ()=>{
+    try{ await loadXlsx(); }catch(e){ showToast('⚠️ '+e.message, 5000); return; }
+    const list = stEvRows(stEvRowsCache);
+    const aoa = [['法會場次','年度','狀態','報名筆數','位數／份數','報名金額','已收款','未收款','收款率','各項目']];
+    list.forEach(r=>aoa.push([r.ev.name, r.year==null?'':r.year, ST_EV_STATE[r.state], r.count, r.qty, r.total, r.paid, r.unpaid, r.total ? Math.round(r.paid/r.total*100)+'%' : '', r.br.map(b=>`${b.label} ${b.qty}${b.unit} ${b.amt}元`).join('；')]));
+    const tt = list.reduce((s,r)=>s+r.total,0), tp = list.reduce((s,r)=>s+r.paid,0);
+    aoa.push(['合計（'+list.length+' 場）','','', list.reduce((s,r)=>s+r.count,0), list.reduce((s,r)=>s+r.qty,0), tt, tp, tt-tp, tt ? Math.round(tp/tt*100)+'%' : '', '']);
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{wch:36},{wch:6},{wch:8},{wch:9},{wch:10},{wch:12},{wch:12},{wch:12},{wch:8},{wch:80}];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '各法會報名統計');
+    XLSX.writeFile(wb, '各法會報名收入與數量.xlsx');
+    showToast('已下載 Excel');
+  };
+}
 function statsCmpLoad(){ try{ const v = JSON.parse(localStorage.getItem('fh_stats_cmp')||'null'); return Array.isArray(v) ? v : null; }catch(_){ return null; } }
 function statsCmpSave(v){ try{ localStorage.setItem('fh_stats_cmp', JSON.stringify(v)); }catch(_){} }
 function statsCmpItems(rows){
@@ -6268,6 +6340,7 @@ async function renderStatsAsync(){
       <div class="st-kpi"><div class="k">已收款</div><div class="v" style="color:#2E7D32;"><small>NT$</small>${money(tPaid)}</div><div class="n">${money(tPaidCount)} 筆</div></div>
       <div class="st-kpi"><div class="k">收款率</div><div class="v" style="color:var(--gold);">${rate.toFixed(1)}%</div><div class="n">未收 NT$ ${money(tTotal-tPaid)}</div></div>
     </div></div>`;
+  html += renderStatsEventTable(rows);   // v5.62 各法會報名收入與數量（可篩選）
   html += renderStatsCompare(rows);   // v5.44 可勾選要比較的場次（含信徒查詢往年場次）
   html += `<div class="card"><h2>各場收款進度</h2><p class="st-sub">綠色＝已收款金額佔報名金額的比例</p>`;
   rows.forEach(r=>{
@@ -7846,6 +7919,7 @@ function bindEvents(){
     }
   };
   bindStatsCompare();   // v5.44
+  if(document.getElementById('stEvYear')) bindStatsEventTable(events.map(e=>{ const regs = statRegs(e.id), pr = regs.filter(r=>r.paid); return {ev:e, count:regs.length, total:regs.reduce((s,r)=>s+(Number(r.total)||0),0), paid:pr.reduce((s,r)=>s+(Number(r.total)||0),0), paidCount:pr.length}; }));   // v5.62
   const stSel = document.getElementById('statsEventSel');
   if(stSel) stSel.onchange = ()=>{ statsEventId = stSel.value; render(); };
   document.querySelectorAll('[data-admpick]').forEach(el=>{
