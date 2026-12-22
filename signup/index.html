@@ -99,6 +99,23 @@ window.KutingFinMatch = function(opts){
   var ALIAS_KEY = "kuting_finmatch_alias_" + (opts.id || "x");
   try { aliasMap = JSON.parse(localStorage.getItem(ALIAS_KEY) || "{}") || {}; } catch(e){ aliasMap = {}; }
   function normName(s){ return String(s || "").replace(/\s+/g, "").replace(/[，,]/g, "、"); }
+  // v5.59／v214（小朱 12-22）：信徒關聯表「姓名連動」同一戶的家人也算對上（例：匯款者劉○函、報名者陳○彥同一戶）
+  var hhOf = {}, hhRep = {}, hhLoaded = false, hhNote = "";
+  function loadHouseholds(){
+    if(hhLoaded || !opts.households) return;
+    hhLoaded = true;
+    Promise.resolve(opts.households()).then(function(list){
+      if(!Array.isArray(list)){ hhNote = "（姓名連動讀不到，家人先不列入對照）"; hhLoaded = false; render(); return; }
+      hhOf = {}; hhRep = {};
+      list.forEach(function(h, i){
+        var ms = (h.members || []).map(normName).filter(Boolean);
+        if(ms.length < 2) return;
+        ms.forEach(function(m){ hhOf[m] = i; hhRep[i] = normName(h.rep) || ms[0]; });
+      });
+      hhNote = ""; rows = []; render();
+    }, function(){ hhNote = "（姓名連動讀不到，家人先不列入對照）"; hhLoaded = false; render(); });
+  }
+  function hhIds(toks){ var out = []; toks.forEach(function(t){ var h = hhOf[normName(t)]; if(h != null && out.indexOf(h) < 0) out.push(h); }); return out; }
   function loadAliases(){
     if(aliasLoaded || !opts.aliasStore) return;
     aliasLoaded = true;
@@ -269,12 +286,19 @@ window.KutingFinMatch = function(opts){
     var union = function(keys){ var out = []; keys.forEach(function(k){ if(byKey[k]) out = out.concat(free(byKey[k])); }); return out; };
     var mk = function(es, keys, regs, level, checked){ return { id: es[0].id, entries: es, keys: keys, regIds: ids(regs), level: level, checked: checked }; };
     // 這筆收入對到哪幾位：姓名相同／包含，或之前記住的姓名對照
-    var metCache = {};
+    var metCache = {}, famCache = {};
     var met = function(e){
       if(metCache[e.id]) return metCache[e.id];
-      var et = tokens(e.name), al = aliasMap[normName(e.name)] || [];
-      var out = ps.filter(function(p){ return (et.length && meet(et, p.tokens)) || al.indexOf(p.key) >= 0; });
-      metCache[e.id] = out; return out;
+      var et = tokens(e.name), al = aliasMap[normName(e.name)] || [], eh = hhIds(et), fam = {};
+      var direct = ps.filter(function(p){ return (et.length && meet(et, p.tokens)) || al.indexOf(p.key) >= 0; });
+      var family = !eh.length ? [] : ps.filter(function(p){   // 本人先、家人後
+        if(direct.indexOf(p) >= 0) return false;
+        var hit = hhIds(p.tokens).filter(function(h){ return eh.indexOf(h) >= 0; });
+        if(hit.length){ fam[p.key] = hhRep[hit[0]]; return true; }
+        return false;
+      });
+      var out = direct.concat(family);
+      metCache[e.id] = out; famCache[e.id] = fam; return out;
     };
     // 手動選的先處理（v175：以前排在自動對照後面，手動加人後重畫會被「姓名相符」蓋回去，看起來沒反應）
     // 可以選好幾位；同樣的人選在好幾筆收入上就合成一列＝分次付款
@@ -382,6 +406,11 @@ window.KutingFinMatch = function(opts){
     rows = rows.map(function(row, i){ return { row: row, k: prevPos.hasOwnProperty(row.id) ? prevPos[row.id] : 1e6 + i }; })
       .sort(function(a, b){ return a.k - b.k; }).map(function(x){ return x.row; });
     rows.forEach(function(row){ row.amount = row.entries.reduce(function(s, e){ return s + e.amount; }, 0); });
+    rows.forEach(function(row){   // 哪幾位是靠「姓名連動」家人對上的
+      var fam = {}; row.entries.forEach(function(e){ met(e); Object.keys(famCache[e.id] || {}).forEach(function(k){ fam[k] = famCache[e.id][k]; }); });
+      var ks = row.keys.filter(function(k){ return fam[k]; });
+      row.family = ks.length ? ks.map(function(k){ return { key: k, rep: fam[k] }; }) : null;
+    });
     rows.forEach(function(row){ var prev = keep[row.id]; if(prev && prev.level === row.level && prev.keys.join("|") === row.keys.join("|")) row.checked = prev.checked; });
   }
   function byKeyNow(k){ return persons().some(function(p){ return p.key === k; }); }
@@ -478,14 +507,15 @@ window.KutingFinMatch = function(opts){
         optsHtml.filter(function(o){ return row.keys.indexOf(o.key) < 0; }).map(function(o){ return '<option value="' + esc(o.key) + '">' + esc(o.text) + '</option>'; }).join("") + '</select>' : '';
       var aliasNote = row.level === "alias" ? '<div class="kfm-sub">上次確認「' + esc(row.entries[0].name) + '」＝' + esc(row.alias.join("、")) +
         (row.alias.length !== row.keys.length ? '（' + esc(row.alias.filter(function(k){ return row.keys.indexOf(k) < 0; }).join("、")) + ' 這次沒有未收款）' : '') + '</div>' : '';
-      var regCell = names + (regs.length ? regList : "") + aliasNote + add;
+      var famNote = row.family ? '<div class="kfm-sub" style="color:#2e7d32;">🏠 家人（姓名連動）：' + row.family.map(function(x){ return esc(x.key) + " 和「" + esc(row.entries[0].name) + "」同一戶（代表 " + esc(x.rep) + "）"; }).join("；") + '</div>' : '';
+      var regCell = names + (regs.length ? regList : "") + aliasNote + famNote + add;
       var diff = regs.length && Math.round(rs) !== Math.round(row.amount) ? '<div class="kfm-sub kfm-diff">差 ' + fmt(Math.abs(row.amount - rs)) + '</div>' : '';
       html += '<tr class="' + (row.level === "name" || row.level === "amt" || row.aliasDiff ? "kfm-warn" : "") + '">' +
         '<td class="kfm-ck"><input type="checkbox" data-kfm-ck="' + idx + '"' + (row.checked ? " checked" : "") + (regs.length ? "" : " disabled") + '></td>' +
         '<td>' + fin + '</td><td class="kfm-num" data-l="收入">' + fmt(row.amount) + '</td><td>' + regCell + '</td>' +
         '<td class="kfm-num" data-l="報名">' + (regs.length ? fmt(rs) : "—") + diff + '</td><td>' + tag + '</td></tr>';
     });
-    body.innerHTML = html + '</tbody></table>' + (hidden ? '<p class="kfm-muted" style="margin:8px 0;">另有 ' + hidden + ' 筆收入對不到未收款（例如點燈、其他捐款），已先收起來；要手動選是誰的，請勾上方「也列出沒對到的收入」。</p>' : '');
+    body.innerHTML = html + '</tbody></table>' + (hidden ? '<p class="kfm-muted" style="margin:8px 0;">另有 ' + hidden + ' 筆收入對不到未收款（例如點燈、其他捐款），已先收起來；要手動選是誰的，請勾上方「也列出沒對到的收入」。</p>' : '') + (hhNote ? '<p class="kfm-muted" style="margin:8px 0;">' + esc(hhNote) + '</p>' : '');
     hint();
   }
   function hint(){
@@ -845,6 +875,7 @@ window.KutingFinMatch = function(opts){
       if(!initAuth()){ toast("無法連到財務記帳，請重新整理頁面"); return; }
       mode = "match";
       loadAliases();
+      loadHouseholds();
       $("Msg").textContent = "";
       if(!$("Name").value) $("Name").value = finUser() || staffName();
       if(!auth.currentUser) setTimeout(function(){ try { ($("Name").value ? $("Pw") : $("Name")).focus(); } catch(e){} }, 50);
@@ -1241,8 +1272,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.58 ・ 2026-12-20（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.59 ・ 2026-12-22（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.59（2026-12-22）</b>：對照財務收入：信徒關聯表「姓名連動」同一戶的家人也算對上（小朱）。例：匯款者寫劉○函、報名者是陳○彥，兩位同一戶就會列在一起，並標「🏠 家人（姓名連動）」；本人姓名對得上的優先。<br>
       <b>v5.58（2026-12-20）</b>：LINE 貼上辨識的份數如果剛好等於單價（例「主牌位 3600」），自動換成 1 份，不會再把金額當份數，讓統計變成一千多萬（小朱）。<br>
       <b>v5.57（2026-12-20）</b>：LINE 貼上快速辨識：「個人主牌位-黃○昌 $3600」這種位別、姓名、金額寫在同一行的，姓名放到陽世者姓名、地址放到住家地址、類別帶「消災個人／公司」、金額換成份數（原本被當成超薦祖先、姓名不見、份數變 3600）（小朱）。<br>
       <b>v5.56（2026-12-19）</b>：手機還是要貼小幫手網址的修正（小朱）：有網址的電腦打開法會後台時，自動把網址存上雲端（只有啟用中志工讀得到），手機登入自動讀取；讀好友名單前先讀雲端，不再先跳出貼網址的框；貼錯網址時說明怎麼做。<br>
@@ -1252,7 +1284,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.52（2026-12-15）</b>：報名成功通知照勾選產生（小朱）：在報名清單左邊勾好幾筆，按其中一筆的「LINE 報名成功」或上方「📨 所選報名成功通知」，卡片就包含勾選的全部報名；沒勾選時照舊帶同一位報名者的報名，報名者寫兩個人（例「林嘉鴻、林佳緯」）其中一位相同也會一起帶。<br>
       <b>v5.51（2026-12-15）</b>：同類合併：報名者寫兩個人的（例「林嘉鴻、林佳緯」），只要其中一位姓名相同，就當同一位報名者合併在一起，合併後報名者兩個人都留（小朱）。報名頁送出、LINE 帶入確認、同去年展開、後台「🧩 同類合併」都適用。<br>
       <b>v5.50（2026-12-15）</b>：LINE 貼上「同去年」查不到去年資料時，直接顯示「沒有去年報名資料」；只寫姓名＋同去年的，不帶出任何欄位或數量，並取消勾選、不會匯入；有寫其他內容的，只保留信徒這次寫的（小朱）。<br>
-      <b>v5.49（2026-12-15）</b>：「從 LINE 貼上快速匯入」寫「同去年」時，不只認報名者：貼上內容寫到的每個姓名（報名者、陽世者、已逝先人、地基主戶長…）都拿去比對這場匯入的去年 Excel，對到的每一筆都帶出來，並寫出認出誰、在哪一欄；貼上內容寫的報名者去年也是報名者時，帶出的每一筆報名者都用這位。只用這場自己匯入的去年資料（小朱）。版本紀錄只顯示最近 10 個版本（小朱）。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -1347,6 +1378,15 @@ const fahuiFinMatcher = window.KutingFinMatch({
   amount: r=>Number(r.total)||0,
   label: r=>finRegSummary(r) || '報名',
   isPaid: r=>!!r.paid,
+  // v5.59（小朱 12-22）：信徒關聯表「姓名連動」同一戶的家人也算對上（小幫手讀 households/all，只回戶名單）
+  households: async ()=>{
+    let url = ''; try{ url = localStorage.getItem(LINEBOT_URL_KEY) || ''; }catch(_){}
+    if(!url) url = await loadCloudBotUrl();
+    if(!url || !auth.currentUser) return null;
+    const idToken = await auth.currentUser.getIdToken();
+    const out = await (await fetch(url, {method:'POST', body: JSON.stringify({action:'people', op:'households', from:'fahui', idToken})})).json();
+    return out && out.ok && Array.isArray(out.list) ? out.list : null;
+  },
   // v4.43：手動選過的「財務姓名 → 報名姓名」存在 finAliases/map，所有志工共用（規則還沒發布時只記在這台）
   aliasStore: {
     load: ()=>db.collection('finAliases').doc('map').get().then(d=>(d.exists && d.data().pairs) || {}),
