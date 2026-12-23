@@ -1287,8 +1287,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.62 ・ 2026-12-22（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.63 ・ 2026-12-23（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.63（2026-12-23）</b>：唱名名單：先人姓名之間用長得像逗號的其他符號（例如手機打出的「﹐」「､」「・」）或空格隔開時，原本沒拆開、擠在同一欄，現在也會一位一列（小朱）。<br>
       <b>v5.62（2026-12-22）</b>：「📊 統計」新增「各法會報名收入與數量」一覽表（小朱）：可依年度、狀態（開放中／準備中／已結束）、法會名稱關鍵字篩選，每場列報名筆數、位數／份數（點開看各項目）、報名金額、已收款、未收款、收款率，最下面合計，可下載 Excel；點場次名稱就看那一場的單場明細。<br>
       <b>v5.61（2026-12-22）</b>：唱名名單（A3）主蓮位、小蓮位、主牌位、小牌位也比照地基主：一格寫好幾位一律拆成一列一位（以前份數比人數少會合在同一欄，現在只在上方提醒核對）；地址寫「王○明：○○路1號、李○華：○○街2號」或地址個數和人數一樣時，各配各的地址（小朱）。<br>
       <b>v5.60（2026-12-22）</b>：唱名名單（A3）地基主：同一位報名者在一格寫了好幾戶（例「王○明：○○路1號、李○華地基主：○○街2號」，或姓名寫兩位、地址寫兩個），改成一戶一列分開列出；同一戶寫兩次只列一次（小朱）。<br>
@@ -1298,7 +1299,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.56（2026-12-19）</b>：手機還是要貼小幫手網址的修正（小朱）：有網址的電腦打開法會後台時，自動把網址存上雲端（只有啟用中志工讀得到），手機登入自動讀取；讀好友名單前先讀雲端，不再先跳出貼網址的框；貼錯網址時說明怎麼做。<br>
       <b>v5.55（2026-12-19）</b>：手機傳 LINE 出現「網路連不到小幫手（no url）」修正（小朱）：原因是小幫手網址只存在當初貼過網址的那台電腦；現在登入後台會自動從雲端讀取小幫手網址（要小幫手 v1.96），手機、新電腦都不用再貼。<br>
       <b>v5.54（2026-12-19）</b>：報名成功／收款確認「傳給哪個 LINE」搜尋英文不分大小寫，打「nina」也找得到「莊芯葇 Nina」（小朱：電腦找得到、手機打小寫找不到）；好友名單讀不到時寫出原因。<br>
-      <b>v5.53（2026-12-15）</b>：對照財務收入「只列紅包袋活動名稱對應本場次的收入」：場次名稱裡 4 個字以上的詞，財務活動寫到其中連續 2 個字也算對上（例：場次「歲末孝親報恩 梁皇寶懺」，財務寫「115年歲末梁皇法會」原本不會列出，現在會）（小朱）。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -3017,7 +3017,7 @@ function countNames(v){
     .filter(x=>/[A-Za-z一-鿿À-ỹ]/.test(x)).length;
 }
 const ANCESTOR_NAME_RE = /祖先|歷代/;
-function lotusParts(v){ return String(v||'').split(/[、,，;；\/\n　]+/).map(x=>x.trim()).filter(x=>/[一-鿿A-Za-z]/.test(x)); }
+function lotusParts(v){ return String(v||'').split(/[、,，;；\/\n　﹐﹑､｡・·•‧︐︑‚｜|／]+/).map(x=>x.trim()).filter(x=>/[一-鿿A-Za-z]/.test(x)); }
 /* v5.10（小朱）：梁皇 116 主蓮位分「姓氏祖先」「已逝先人」兩格。LINE 貼上、同去年、去年 Excel 都只有一個「主蓮位」→
    沒有「祖先／歷代」的名字搬到已逝先人那格。 */
 function splitMainLotus(ev, vals){
@@ -9889,9 +9889,11 @@ function printRegFormA3(eventId){
    格式照 115 年 6 月唱名名單 Excel：最右邊是標題欄＋列名欄，每一欄一位，每頁重複標題。 */
 const CHANT_FEES = ['mainHousehold','mainDeceased','subDeceased','jijiFee','personMain','personSub'];
 function chantAvailable(ev){ return !!ev && ev.mode!=='items' && (ev.fees||[]).some(fl=>CHANT_FEES.includes(fl.k)); }
+// v5.63（小朱 12-23）：手機輸入法常打出長得像逗號的其他符號（﹐﹑､・‚ 等），也當分隔，一位一列
+const CHANT_SEP_RE = /[、,，;；\n\r\t\/…。．﹐﹑､｡・·•‧︐︑‚„｜|＆&＋+／]+/;
 function chantNames(v){
-  return String(v||'').split(/[、,，;；\n\/…。．]+/)
-    .flatMap(p=>{ const ws = p.trim().split(/\s+/); return ws.length>1 && ws.every(w=>/^[一-鿿○〇Ｏ]{2,4}$/.test(w)) ? ws : [p]; })
+  return String(v||'').split(CHANT_SEP_RE)
+    .flatMap(p=>{ const ws = p.trim().split(/\s+/); return ws.length>1 && ws.every(w=>/^[一-鿿○〇Ｏ]{2,5}(?:[（(][女男][)）])?$/.test(w)) ? ws : [p]; })
     .map(x=>x.replace(/^[\s\d０-９.．、)）(（\-]+/,'').trim())
     .filter(x=>/[A-Za-z一-鿿À-ỹ]/.test(x));
 }
