@@ -1287,8 +1287,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.63 ・ 2026-12-23（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.64 ・ 2026-12-23（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.64（2026-12-23）</b>：唱名名單（A3）最右邊的標題改用場次的法會名稱（以前自己組成「丙午年梁皇寶懺法會」，和法會名稱不一樣）；列印前仍可在上方「標題」欄修改（小朱）。<br>
       <b>v5.63（2026-12-23）</b>：唱名名單：先人姓名之間用長得像逗號的其他符號（例如手機打出的「﹐」「､」「・」）或空格隔開時，原本沒拆開、擠在同一欄，現在也會一位一列（小朱）。<br>
       <b>v5.62（2026-12-22）</b>：「📊 統計」新增「各法會報名收入與數量」一覽表（小朱）：可依年度、狀態（開放中／準備中／已結束）、法會名稱關鍵字篩選，每場列報名筆數、位數／份數（點開看各項目）、報名金額、已收款、未收款、收款率，最下面合計，可下載 Excel；點場次名稱就看那一場的單場明細。<br>
       <b>v5.61（2026-12-22）</b>：唱名名單（A3）主蓮位、小蓮位、主牌位、小牌位也比照地基主：一格寫好幾位一律拆成一列一位（以前份數比人數少會合在同一欄，現在只在上方提醒核對）；地址寫「王○明：○○路1號、李○華：○○街2號」或地址個數和人數一樣時，各配各的地址（小朱）。<br>
@@ -1298,7 +1299,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.57（2026-12-20）</b>：LINE 貼上快速辨識：「個人主牌位-黃○昌 $3600」這種位別、姓名、金額寫在同一行的，姓名放到陽世者姓名、地址放到住家地址、類別帶「消災個人／公司」、金額換成份數（原本被當成超薦祖先、姓名不見、份數變 3600）（小朱）。<br>
       <b>v5.56（2026-12-19）</b>：手機還是要貼小幫手網址的修正（小朱）：有網址的電腦打開法會後台時，自動把網址存上雲端（只有啟用中志工讀得到），手機登入自動讀取；讀好友名單前先讀雲端，不再先跳出貼網址的框；貼錯網址時說明怎麼做。<br>
       <b>v5.55（2026-12-19）</b>：手機傳 LINE 出現「網路連不到小幫手（no url）」修正（小朱）：原因是小幫手網址只存在當初貼過網址的那台電腦；現在登入後台會自動從雲端讀取小幫手網址（要小幫手 v1.96），手機、新電腦都不用再貼。<br>
-      <b>v5.54（2026-12-19）</b>：報名成功／收款確認「傳給哪個 LINE」搜尋英文不分大小寫，打「nina」也找得到「莊芯葇 Nina」（小朱：電腦找得到、手機打小寫找不到）；好友名單讀不到時寫出原因。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -9996,8 +9996,8 @@ function printChantListA3(eventId){
     .sort((a,b)=>(Number(a.createdAt)||0)-(Number(b.createdAt)||0));
   if(!regs.length){ showToast('這個場次還沒有報名資料'); return; }
   const {lists, warn} = chantBuild(ev, regs);
-  const gz = (String(ev.name||'').match(/[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]年/)||[''])[0];
-  const title = `古亭院　${gz}梁皇寶懺法會`;
+  // v5.64（小朱 12-23）：標題直接用場次的法會名稱，不再自己組「干支＋梁皇寶懺法會」（會和法會名稱不一樣）
+  const title = `古亭院　${String(ev.name||'').trim().replace(/\s+/g,'　')}`;
   const html = chantHtml(title, lists, warn, ev.name);
   const w = window.open('', '_blank');
   if(w){ w.document.open(); w.document.write(html); w.document.close(); return; }
