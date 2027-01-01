@@ -9,6 +9,11 @@
 <meta property="og:site_name" content="古亭院-法會報名平台">
 <meta property="og:title" content="古亭院-法會線上報名">
 <meta property="og:description" content="嘉義番路鄉古亭院 昇龍觀世音菩薩 法會線上報名：選位別、填姓名地址，送出後由志工核對回覆。">
+<meta property="og:url" content="https://kuting.tw/signup/">
+<meta property="og:image" content="https://kuting.tw/signup/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1287,8 +1292,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.67 ・ 2027-01-01（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.68 ・ 2027-01-02（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.68（2027-01-02）</b>：報名網址傳到 LINE、臉書時會顯示預覽圖片（報名功能沒有更動）。<br>
       <b>v5.67（2027-01-01）</b>：LINE 只寫「姓名＋地址」、沒寫類別或位別的（例「陳○美。陳○櫻。嘉義市…號」「王○明 台北市…號」「王○明/地址」），帶入解析時姓名放報名者、地址帶入，類別與位別留給志工補，不會漏掉（小朱：有姓名和住址就要帶入）。<br>
       <b>v5.66（2027-01-01）</b>：LINE 一行寫完、用「。」隔開的簡寫（例「個人。王○明。陳○華。○○市○○路○號」「已逝先人小蓮位。王○明。○○市○○路○號」）帶入解析時，第一段當類別、中間當姓名、最後當地址（原本整行被當成地址）；只寫「個人」沒寫主牌位或小牌位的，類別帶「消災個人／公司」、姓名地址帶入，牌位由志工手動確認；「以逝」當「已逝」（小朱：陳慧玲報三組只辨識一組）。<br>
       <b>v5.65（2026-12-31）</b>：報名清單「姓名查詢」不只找報名者，陽世者、祖先、地基主等姓名（以及電話、地址）也找得到（小朱：用陽世者姓名查不到報名）。<br>
@@ -1298,7 +1304,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.61（2026-12-22）</b>：唱名名單（A3）主蓮位、小蓮位、主牌位、小牌位也比照地基主：一格寫好幾位一律拆成一列一位（以前份數比人數少會合在同一欄，現在只在上方提醒核對）；地址寫「王○明：○○路1號、李○華：○○街2號」或地址個數和人數一樣時，各配各的地址（小朱）。<br>
       <b>v5.60（2026-12-22）</b>：唱名名單（A3）地基主：同一位報名者在一格寫了好幾戶（例「王○明：○○路1號、李○華地基主：○○街2號」，或姓名寫兩位、地址寫兩個），改成一戶一列分開列出；同一戶寫兩次只列一次（小朱）。<br>
       <b>v5.59（2026-12-22）</b>：對照財務收入：信徒關聯表「姓名連動」同一戶的家人也算對上（小朱）。例：匯款者寫劉○函、報名者是陳○彥，兩位同一戶就會列在一起，並標「🏠 家人（姓名連動）」；本人姓名對得上的優先。<br>
-      <b>v5.58（2026-12-20）</b>：LINE 貼上辨識的份數如果剛好等於單價（例「主牌位 3600」），自動換成 1 份，不會再把金額當份數，讓統計變成一千多萬（小朱）。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>

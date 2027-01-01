@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>嘉義古亭院 財務儀表板</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1089,9 +1090,12 @@ let dataReady = false;   // 歷史資料載入完成前，不畫任何圖表／�
 const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 /* ---------------- 版本紀錄 ---------------- */
-const APP_VERSION = 'v1.20.18';
-const APP_DATE = '2026-12-15';
+const APP_VERSION = 'v1.20.19';
+const APP_DATE = '2027-01-02';
 const CHANGELOG = [
+  { version:'v1.20.19', date:'2027-01-02', items:[
+    '設定這一頁不出現在 Google 等搜尋結果（記帳功能沒有更動）'
+  ]},
   { version:'v1.20.18', date:'2026-12-15', items:[
     '這筆收入對應哪一筆報名：活動寫到場次名稱裡連續 2 個字也算同一場（例：活動「115年歲末梁皇法會」對到「歲末孝親報恩 梁皇寶懺 法會」）（小朱）'
   ]},
