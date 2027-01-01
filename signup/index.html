@@ -1287,8 +1287,9 @@ window.KutingFinMatch = function(opts){
   <div id="view"></div>
   <!-- 版本紀錄：每次修改請在最上方新增一筆，並更新 summary 的版本號與日期；只留最近 10 個版本（加一筆就刪最舊一筆，小朱 2026-12-15） -->
   <details id="versionInfo" style="display:none;text-align:center;color:var(--muted);font-size:11px;margin-top:24px;">
-    <summary style="cursor:pointer;list-style:none;">版本 v5.65 ・ 2026-12-31（點此看更新紀錄）</summary>
+    <summary style="cursor:pointer;list-style:none;">版本 v5.66 ・ 2027-01-01（點此看更新紀錄）</summary>
     <div style="text-align:left;max-width:520px;margin:10px auto 0;line-height:1.8;">
+      <b>v5.66（2027-01-01）</b>：LINE 一行寫完、用「。」隔開的簡寫（例「個人。王○明。陳○華。○○市○○路○號」「已逝先人小蓮位。王○明。○○市○○路○號」）帶入解析時，第一段當類別、中間當姓名、最後當地址（原本整行被當成地址）；只寫「個人」沒寫主牌位或小牌位的，類別帶「消災個人／公司」、姓名地址帶入，牌位由志工手動確認；「以逝」當「已逝」（小朱：陳慧玲報三組只辨識一組）。<br>
       <b>v5.65（2026-12-31）</b>：報名清單「姓名查詢」不只找報名者，陽世者、祖先、地基主等姓名（以及電話、地址）也找得到（小朱：用陽世者姓名查不到報名）。<br>
       <b>v5.64（2026-12-23）</b>：唱名名單（A3）最右邊的標題改用場次的法會名稱（以前自己組成「丙午年梁皇寶懺法會」，和法會名稱不一樣）；列印前仍可在上方「標題」欄修改（小朱）。<br>
       <b>v5.63（2026-12-23）</b>：唱名名單：先人姓名之間用長得像逗號的其他符號（例如手機打出的「﹐」「､」「・」）或空格隔開時，原本沒拆開、擠在同一欄，現在也會一位一列（小朱）。<br>
@@ -1298,7 +1299,6 @@ window.KutingFinMatch = function(opts){
       <b>v5.59（2026-12-22）</b>：對照財務收入：信徒關聯表「姓名連動」同一戶的家人也算對上（小朱）。例：匯款者寫劉○函、報名者是陳○彥，兩位同一戶就會列在一起，並標「🏠 家人（姓名連動）」；本人姓名對得上的優先。<br>
       <b>v5.58（2026-12-20）</b>：LINE 貼上辨識的份數如果剛好等於單價（例「主牌位 3600」），自動換成 1 份，不會再把金額當份數，讓統計變成一千多萬（小朱）。<br>
       <b>v5.57（2026-12-20）</b>：LINE 貼上快速辨識：「個人主牌位-黃○昌 $3600」這種位別、姓名、金額寫在同一行的，姓名放到陽世者姓名、地址放到住家地址、類別帶「消災個人／公司」、金額換成份數（原本被當成超薦祖先、姓名不見、份數變 3600）（小朱）。<br>
-      <b>v5.56（2026-12-19）</b>：手機還是要貼小幫手網址的修正（小朱）：有網址的電腦打開法會後台時，自動把網址存上雲端（只有啟用中志工讀得到），手機登入自動讀取；讀好友名單前先讀雲端，不再先跳出貼網址的框；貼錯網址時說明怎麼做。<br>
       <span style="color:var(--muted);">（只顯示最近 10 個版本；更早的紀錄保存在 GitHub 修改歷史）</span>
     </div>
   </details>
@@ -2548,8 +2548,41 @@ function normalizeImportText(text){
     .replace(/[，、]/g, (m)=>m);           // (保留，不動)
 }
 
+// v5.66（小朱 01-01）：LINE 一行寫完、用「。」隔開的簡寫（例「個人。王○明。陳○華。○○市○○路○號」「已逝先人小蓮位。王○明。○○市○○路○號」）
+// 原本整行被當成地址、兩則只寫「個人」的還被小幫手當成不是報名。改成：第一段是類別、中間是姓名、最後是地址，展開成「欄位：內容」再解析。
+// 只寫「個人／公司」沒寫主牌位或小牌位：類別帶「消災個人／公司」、姓名地址帶入，牌位數量留給志工手動確認（不自行猜）。「以逝」當「已逝」。
+function expandCompactLine(line){
+  const raw = String(line||'').trim();
+  if(!raw || /[:：\n]/.test(raw)) return null;
+  const parts = raw.split(/[。．.、，,;；\s]+/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length < 3) return null;
+  let cat = parts[0].replace(/^以逝/,'已逝').replace(/[（(]?\d[\d,]*\s*元[)）]?$/,'').replace(/[（）()]/g,'');
+  const addr = parts[parts.length-1];
+  if(!ADDR_RE.test(addr) || !/\d|號/.test(addr)) return null;
+  const names = parts.slice(1, -1);
+  if(!names.length || !names.every(n=>isNameLike(n) && !ADDR_RE.test(n))) return null;
+  const nm = names.join('、');
+  let body;
+  if(/^(個人|公司|個人或公司|消災|陽世者?)/.test(cat) && !/蓮位|祖先|先人|地基主/.test(cat)) body = `陽世者姓名：${nm}\n住家地址：${addr}`;
+  else if(/地基主/.test(cat)) body = `地基主：${nm}\n地基主地址：${addr}`;
+  else if(/小蓮位|倒房/.test(cat)) body = `小蓮位：${nm}\n小蓮位住址：${addr}`;
+  else if(/祖先/.test(cat)) body = `姓氏祖先：${nm}\n牌位地址：${addr}`;
+  else if(/已逝|先人|主蓮位/.test(cat)) body = `已逝先人主蓮位：${nm}\n牌位地址：${addr}`;
+  else return null;
+  // 類別行只給「個人／公司」留著（判斷消災類別、主牌位／小牌位用）；其他類別的字會被誤當成姓名，不留
+  return /^陽世者姓名/.test(body) ? cat + '\n' + body : body;
+}
+function expandCompactLines(text){
+  return String(text||'').split(/\n\s*\n+/).map(p=>{
+    const ls = p.split('\n').map(l=>l.trim()).filter(Boolean);
+    if(ls.length === 1) return expandCompactLine(ls[0]) || p;
+    // 一行一段、都沒有冒號和編號（「個人」換行「王○明」換行「地址」）也照同樣方式
+    if(ls.length >= 3 && ls.every(l=>!/[:：]/.test(l) && !/^\d{1,2}[.．、]/.test(l))) return expandCompactLine(ls.join('。')) || p;
+    return p;
+  }).join('\n\n');
+}
 function parseLineBlocks(text){
-  const cleaned = normalizeImportText(text);
+  const cleaned = expandCompactLines(normalizeImportText(text));
   const pre = preprocessGluedHeaders(cleaned);
   // 1) 先以空白行拆成一則一則（每個人的報名資料之間留一行空白）
   const paragraphs = pre.split(/\n\s*\n+/).map(p=>p.trim()).filter(Boolean);
