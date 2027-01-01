@@ -31,6 +31,6 @@ window.SITE = {
   transport: "開車請在 Google 地圖搜尋「嘉義縣番路鄉古亭院」",
   // 「交通」旁邊的地圖連結，點了會直接打開 Google 地圖
   mapUrl: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("嘉義縣番路鄉古亭院"),
-  // 測試期間顯示的提示，正式上線時改成 "" 即可隱藏
-  testNotice: "本網站目前為測試版，內容皆為範例，正式資料陸續更新中。"
+  // 每頁最上方的提示文字，改成 "" 即可隱藏
+  testNotice: "本網站會不定期更新網頁內容。"
 };
