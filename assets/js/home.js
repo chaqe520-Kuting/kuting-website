@@ -57,7 +57,9 @@ document.addEventListener("DOMContentLoaded", function () {
       "<p>" + esc(a.date.replace(/-/g, "/")) + "</p></div></a>";
   }).join("");
 
-  var articles = (window.ARTICLES || []).slice(0, 3);
+  // 首頁只列正式文章（範例初稿不列）；沒有正式文章時整個「佛學知識」區塊不顯示
+  var articles = (window.ARTICLES || []).filter(function (a) { return !a.sample; }).slice(0, 3);
+  document.getElementById("dharma-section").hidden = !articles.length;
   document.getElementById("latest-articles").innerHTML = articles.map(function (a) {
     return '<a class="card" href="dharma.html#' + encodeURIComponent(a.id) + '"><div class="card-body">' +
       '<span class="badge">' + esc(a.category) + "</span>" +
